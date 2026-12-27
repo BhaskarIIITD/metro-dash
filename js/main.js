@@ -5,7 +5,8 @@ import { InputController } from './input.js';
 import { FixedStepLoop } from './loop.js';
 import { Player } from './player.js';
 import { Renderer } from './renderer.js';
-import { Run } from './run.js';
+import { Run, speedAtTime, tierWeightsAt } from './run.js';
+import { initAgentLab } from './agent-lab.js';
 
 const TAU = Math.PI * 2;
 const BEST_KEY = 'metroDash.best';
@@ -16,6 +17,7 @@ const screens = {
   title: document.getElementById('title-screen'),
   pause: document.getElementById('pause-screen'),
   gameover: document.getElementById('gameover-screen'),
+  lab: document.getElementById('lab-screen'),
 };
 const gameoverPanel = screens.gameover.querySelector('.panel--score');
 const gameoverEyebrow = document.getElementById('gameover-eyebrow');
@@ -32,6 +34,208 @@ const resumeBtn = document.getElementById('resume-btn');
 const pauseHomeBtn = document.getElementById('pause-home-btn');
 const againBtn = document.getElementById('again-btn');
 const homeBtn = document.getElementById('home-btn');
+const labBtn = document.getElementById('lab-btn');
+const labCloseBtn = document.getElementById('lab-close-btn');
+
+const agentLab = initAgentLab({
+  scenarioSelect: document.getElementById('lab-scenario'),
+  stepBtn: document.getElementById('lab-step-btn'),
+  autoBtn: document.getElementById('lab-auto-btn'),
+  resetBtn: document.getElementById('lab-reset-btn'),
+  chips: Array.from(document.querySelectorAll('.lab-chip[data-phase]')),
+  toolMeta: document.getElementById('lab-tool-meta'),
+  toolBody: document.getElementById('lab-tool'),
+  logMeta: document.getElementById('lab-log-meta'),
+  logBody: document.getElementById('lab-log'),
+  contextMeta: document.getElementById('lab-context-meta'),
+  contextFill: document.getElementById('lab-context-fill'),
+  contextBody: document.getElementById('lab-context'),
+  api: {
+    getGameState() {
+      return {
+        screen,
+        score: run.score,
+        tokens: run.tokensCollected,
+        bestScore,
+        distance: Math.floor(run.distance),
+        speed: Number(run.speed.toFixed(2)),
+        elapsed: Number(run.elapsed.toFixed(2)),
+        crashed: run.crashed,
+        player: {
+          lane: player.lane,
+          state: player.state,
+          y: Number(player.y.toFixed(2)),
+          airborne: player.airborne,
+          sliding: player.sliding,
+        },
+        audio: {
+          unlocked: !!audio.ctx,
+          state: audio.ctx ? audio.ctx.state : 'locked',
+        },
+        hitbox: showHitbox,
+      };
+    },
+    getConfigSnapshot() {
+      return {
+        speedStart: RUN.speedStart,
+        speedMax: RUN.speedMax,
+        speedAccel: RUN.speedAccel,
+        easyOnlyUntil: RUN.easyOnlyUntil,
+        mediumRampEnd: RUN.mediumRampEnd,
+        hardRampStart: RUN.hardRampStart,
+        hardRampEnd: RUN.hardRampEnd,
+        hardShare: RUN.hardShare,
+        spawnLead: RUN.spawnLead,
+        firstPatternAt: RUN.firstPatternAt,
+        playerLaneChange: PLAYER.laneChangeTime,
+        jumpVelocity: PLAYER.jumpVelocity,
+        slideTime: PLAYER.slideTime,
+      };
+    },
+    sampleSpeedCurve() {
+      return [0, 10, 30, 60, 75].map((t) => ({ t, speed: Number(speedAtTime(t).toFixed(2)) }));
+    },
+    sampleTierWeights() {
+      return [0, 10, 22, 34, 44, 66, 90].map((t) => {
+        const [easy, medium, hard] = tierWeightsAt(t);
+        return {
+          t,
+          easy: Number(easy.toFixed(2)),
+          medium: Number(medium.toFixed(2)),
+          hard: Number(hard.toFixed(2)),
+        };
+      });
+    },
+    runCollisionProbe({
+      lane = PLAYER.startLane,
+      obstacleType = 'low',
+      playerAction = 'none',
+      obstacleLead = 10,
+      jumpLead = 4.5,
+      steps = 180,
+    } = {}) {
+      const probeRun = new Run(RUN.rngSeed);
+      probeRun.reset(RUN.rngSeed);
+      probeRun.nextArrival = Infinity;
+      for (let i = 0; i < probeRun.obstacles.length; i += 1) probeRun.obstacles[i].active = false;
+      for (let i = 0; i < probeRun.tokens.length; i += 1) probeRun.tokens[i].active = false;
+
+      const obstacle = probeRun.obstacles[0];
+      obstacle.active = true;
+      obstacle.type = obstacleType;
+      obstacle.lane = lane;
+      obstacle.at = probeRun.distance + PLAYER.z + obstacleLead;
+
+      const probePlayer = new Player();
+      probePlayer.reset();
+      probePlayer.lane = lane;
+      probePlayer.fromLane = lane;
+      probePlayer.toLane = lane;
+      probePlayer.x = TRACK.laneX[lane];
+
+      let actionAppliedAtStep = null;
+      let collidedAtStep = null;
+      let collidedAtDistance = null;
+      let passedAtStep = null;
+      let minClearance = Infinity;
+      let maxY = 0;
+      const dt = 1 / 60;
+
+      for (let i = 0; i < steps; i += 1) {
+        const zBefore = obstacle.at - probeRun.distance;
+        if (actionAppliedAtStep === null && playerAction === 'jump' && zBefore <= PLAYER.z + jumpLead) {
+          probePlayer.handleAction('jump');
+          actionAppliedAtStep = i + 1;
+        }
+
+        probePlayer.update(dt);
+        const crashed = probeRun.update(dt, probePlayer);
+        const z = obstacle.at - probeRun.distance;
+        const clearance = Math.abs(z - PLAYER.z);
+
+        if (z >= 0 && clearance < minClearance) minClearance = clearance;
+        if (probePlayer.y > maxY) maxY = probePlayer.y;
+
+        if (crashed) {
+          collidedAtStep = i + 1;
+          collidedAtDistance = Number(probeRun.distance.toFixed(2));
+          break;
+        }
+
+        if (z < -1) {
+          passedAtStep = i + 1;
+          break;
+        }
+      }
+
+      return {
+        input: { lane, obstacleType, playerAction, obstacleLead, jumpLead, steps },
+        result: {
+          collided: collidedAtStep !== null,
+          passed: passedAtStep !== null,
+          collidedAtStep,
+          collidedAtDistance,
+          passedAtStep,
+          actionAppliedAtStep,
+          maxPlayerY: Number(maxY.toFixed(3)),
+          minObstacleDistance: Number.isFinite(minClearance) ? Number(minClearance.toFixed(3)) : null,
+          finalPlayerState: probePlayer.state,
+        },
+        note: 'Isolated probe used real Run/Player update logic on fresh instances. Live game state was not modified.',
+      };
+    },
+    runTokenScoreProbe({
+      steps = 300,
+    } = {}) {
+      const probeRun = new Run(RUN.rngSeed);
+      probeRun.reset(RUN.rngSeed);
+      probeRun.nextArrival = Infinity;
+      for (let i = 0; i < probeRun.obstacles.length; i += 1) probeRun.obstacles[i].active = false;
+      for (let i = 0; i < probeRun.tokens.length; i += 1) probeRun.tokens[i].active = false;
+
+      const probePlayer = new Player();
+      probePlayer.reset();
+      probePlayer.lane = PLAYER.startLane;
+      probePlayer.x = TRACK.laneX[probePlayer.lane];
+
+      // Force one token into the player's lane so collection is exercised.
+      const tokenSlot = probeRun.tokens.find((slot) => !slot.active);
+      tokenSlot.active = true;
+      tokenSlot.lane = probePlayer.lane;
+      tokenSlot.y = 1;
+      tokenSlot.at = probeRun.distance + PLAYER.z + 0.05;
+      tokenSlot.phase = 0;
+
+      let crashed = false;
+      const dt = 1 / 60;
+      for (let i = 0; i < steps; i += 1) {
+        probePlayer.update(dt);
+        if (probeRun.update(dt, probePlayer)) {
+          crashed = true;
+          break;
+        }
+      }
+
+      const distance = probeRun.distance;
+      const tokensCollected = probeRun.tokensCollected;
+      const expectedScore = Math.floor(distance) + tokensCollected * RUN.tokenValue;
+      return {
+        input: { steps },
+        result: {
+          steps,
+          tokensCollected,
+          distance: Number(distance.toFixed(2)),
+          expectedScore,
+          actualScore: probeRun.score,
+          scoreMatches: probeRun.score === expectedScore,
+          crashed,
+          playerState: probePlayer.state,
+        },
+        note: 'Isolated probe used real Run/Player update logic on fresh instances. Live game state was not modified.',
+      };
+    },
+  },
+});
 
 function loadBest() {
   try {
@@ -79,6 +283,7 @@ let runCount = 0;
 let hudScore = -1;
 let hudTokens = -1;
 let bestScore = loadBest();
+let labOpen = false;
 
 function snapshotPlayer() {
   prevPlayer.x = player.x;
@@ -224,6 +429,41 @@ function setScreen(next) {
   syncLoop();
 }
 
+function openLab() {
+  if (labOpen) return;
+  if (screen === 'running') pauseRun();
+  labOpen = true;
+  for (const name of Object.keys(screens)) {
+    screens[name].hidden = name !== 'lab';
+  }
+  debugBadge.hidden = true;
+  pauseBtn.disabled = true;
+  input.cancel();
+  loop.setPaused(true);
+  labCloseBtn.focus({ preventScroll: true });
+}
+
+function closeLab() {
+  if (!labOpen) return;
+  labOpen = false;
+  agentLab.stopAuto();
+  const overlay = screen === 'paused' ? 'pause' : screen;
+  for (const name of Object.keys(screens)) {
+    screens[name].hidden = name !== overlay;
+  }
+  debugBadge.hidden = screen !== 'running';
+  pauseBtn.disabled = screen !== 'running';
+  syncLoop();
+
+  if (screen === 'paused') {
+    resumeBtn.focus({ preventScroll: true });
+  } else if (screen === 'gameover') {
+    againBtn.focus({ preventScroll: true });
+  } else {
+    labBtn.focus({ preventScroll: true });
+  }
+}
+
 function measureStage() {
   const rect = stage.getBoundingClientRect();
   const width = Math.max(1, Math.round(rect.width));
@@ -292,6 +532,8 @@ function pauseRun() {
 
 previewBtn.addEventListener('click', startRun);
 pauseBtn.addEventListener('click', pauseRun);
+labBtn.addEventListener('click', openLab);
+labCloseBtn.addEventListener('click', closeLab);
 
 resumeBtn.addEventListener('click', () => {
   if (screen !== 'paused') return;
@@ -306,7 +548,9 @@ homeBtn.addEventListener('click', goToTitle);
 document.addEventListener('keydown', (event) => {
   if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.key === 'Escape') {
-    if (screen === 'running') {
+    if (labOpen) {
+      closeLab();
+    } else if (screen === 'running') {
       pauseRun();
     } else if (screen === 'paused') {
       setScreen('running');

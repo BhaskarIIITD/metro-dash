@@ -64,6 +64,7 @@
         <button class="btn btn--primary" id="preview-btn" type="button">
           Start run <span aria-hidden="true">→</span>
         </button>
+        <button class="btn btn--ghost btn--lab" id="lab-btn" type="button">Open Agent Lab</button>
         <p class="build-note">Sound and polish live · final testing next</p>
       </div>
     </section>
@@ -89,6 +90,89 @@
         </div>
         <button class="btn btn--primary" id="again-btn" type="button">Run again</button>
         <button class="btn btn--ghost" id="home-btn" type="button">Back to title</button>
+      </div>
+    </section>
+
+    <section class="overlay overlay--modal overlay--lab" id="lab-screen" hidden>
+      <div class="panel panel--lab" role="dialog" aria-modal="true" aria-labelledby="lab-title">
+        <div class="lab-head">
+          <div class="lab-head__copy">
+            <p class="eyebrow">Day 2 · Glass Box</p>
+            <h2 class="panel__title lab-title" id="lab-title">Agent Lab</h2>
+            <p class="lab-sub">See how an AI agent thinks, uses tools, and checks Metro Dash.</p>
+          </div>
+          <button class="icon-btn lab-close" id="lab-close-btn" type="button" aria-label="Close Agent Lab">
+            <span class="lab-close__x" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <p class="lab-legend" id="lab-legend">
+          <span class="lab-legend__item">
+            <span class="lab-badge lab-badge--real">REAL</span> runs in this browser.
+          </span>
+          <span class="lab-legend__item">
+            <span class="lab-badge lab-badge--sim">SIMULATED</span> is planned/mocked; no code or game state changed.
+          </span>
+        </p>
+
+        <div class="lab-controls">
+          <label class="lab-field">
+            <span class="lab-field__label">Scenario</span>
+            <select class="lab-select" id="lab-scenario" disabled>
+              <option value="loop">Loading scenarios...</option>
+            </select>
+          </label>
+          <div class="lab-actions">
+            <button class="btn btn--primary btn--lab-action" id="lab-step-btn" type="button" disabled>Run step</button>
+            <button class="btn btn--ghost btn--lab-action" id="lab-auto-btn" type="button" disabled>Auto-run</button>
+            <button class="btn btn--ghost btn--lab-action" id="lab-reset-btn" type="button" disabled>Reset</button>
+          </div>
+        </div>
+
+        <div class="lab-loop" aria-label="Agent loop">
+          <p class="lab-section__label">Agent loop</p>
+          <div class="lab-loop__steps">
+            <span class="lab-chip" data-phase="think">Think</span>
+            <span class="lab-chip" data-phase="act">Act</span>
+            <span class="lab-chip" data-phase="observe">Observe</span>
+            <span class="lab-chip" data-phase="repeat">Repeat</span>
+          </div>
+        </div>
+
+        <div class="lab-grid">
+          <section class="lab-card" aria-labelledby="lab-context-label">
+            <div class="lab-card__head">
+              <p class="lab-section__label" id="lab-context-label">Context window <span class="lab-sim-note">(educational simulation)</span></p>
+              <span class="lab-meta" id="lab-context-meta">0 / 0 chars</span>
+            </div>
+            <div class="lab-budget" aria-label="Context budget">
+              <div class="lab-budget__bar"><div class="lab-budget__fill" id="lab-context-fill" style="width:0%"></div></div>
+            </div>
+            <div class="lab-card__body lab-context" id="lab-context">
+              <p class="lab-empty">Context window will appear here.</p>
+            </div>
+          </section>
+
+          <section class="lab-card" aria-labelledby="lab-tool-label">
+            <div class="lab-card__head">
+              <p class="lab-section__label" id="lab-tool-label">Tool call</p>
+              <span class="lab-meta" id="lab-tool-meta">No tool call yet</span>
+            </div>
+            <div class="lab-card__body" id="lab-tool">
+              <p class="lab-empty">Tool name, args, and REAL/SIMULATED result will appear here.</p>
+            </div>
+          </section>
+        </div>
+
+        <section class="lab-card lab-card--log" aria-labelledby="lab-log-label">
+          <div class="lab-card__head">
+            <p class="lab-section__label" id="lab-log-label">Execution log</p>
+            <span class="lab-meta" id="lab-log-meta">0 steps</span>
+          </div>
+          <div class="lab-card__body lab-log" id="lab-log" aria-live="polite">
+            <p class="lab-empty">Step-by-step agent actions will appear here.</p>
+          </div>
+        </section>
       </div>
     </section>
 

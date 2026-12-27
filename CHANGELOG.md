@@ -14,3 +14,27 @@
 - Pooled particle effects, crash screen shake, and light speed feedback.
 - Mobile-portrait layout and desktop centered-stage support.
 - README with local run and GitHub Pages deployment notes.
+
+## Day 2 - Agent Lab
+
+### Added
+- Agent Lab overlay with scenario select, Run step / Auto-run / Reset controls, agent loop phase chips (Think, Act, Observe, Repeat), context window card (with budget bar), tool call card, execution log card, and a REAL/SIMULATED legend.
+- Four Agent Lab scenarios: `loop`, `speed-check`, `low-barrier-debug`, and `token-score-check`.
+- REAL tools: `get_game_state`, `get_config_snapshot`, `sample_speed_curve`, `sample_tier_weights`, `run_collision_probe`, `run_token_score_probe`.
+- SIMULATED tool: `propose_fix` (returns `proposal_only`; no code or game state changed).
+- Real isolated probe APIs: `run_collision_probe` and `run_token_score_probe`, using fresh `Run`/`Player` instances so live game state is untouched.
+- Token score probe results compare expected score (`floor(distance) + tokensCollected * RUN.tokenValue`) against the actual run score and report `scoreMatches` / PASS/FAIL.
+- Context management: per-scenario character budgets (900 or 950 chars), pinned items never pruned, oldest non-pinned items pruned when over budget, and tool-result context items with one-line summaries.
+- Documentation: README gained an Agent Lab section (features, usage, four scenarios, agent loop, tool calling, context management, REAL vs SIMULATED).
+
+### Changed
+- Tool result rendering: tool call output is presented in a card with a status line; tool result body is capped (max-height 340px) with internal scrolling.
+- Execution log entries: REAL vs SIMULATED entries are visually distinguished (mode accent classes, stronger badge styling); tool detail lines use a dedicated style.
+- Lab layout: at ≥700px the scenario field sits beside the action buttons, `.lab-grid` and the legend are 2 columns; at ≤420px the tool/context/log max-heights reduce to 180px.
+- Overflow guards (`min-width: 0` on card heads) and focus-visible styles for the lab select, close button, and phase chips.
+- `openLab()` now pauses the live gameplay loop unconditionally while the lab is open.
+
+### Fixed
+- Registry/API mismatch: the registry expected `run_token_score_probe` but `js/main.js` exposed `runTokenScoreProbe`; the method name was aligned.
+- Token probe result `note` was nested inside `result`; moved to top level to match the collision probe.
+- Tool-result context summaries (e.g., `expected=70, actual=70, status=PASS, tokens=1, distance=69.26`) are now included in the execution log.
