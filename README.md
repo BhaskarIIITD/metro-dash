@@ -1,5 +1,7 @@
 # Metro Dash
 
+**[▶ Play Metro Dash](https://bhaskariiitd.github.io/metro-dash/)**
+
 Metro Dash is a small, original three-lane endless runner inspired by the energy of Delhi metro rides. It is built with plain HTML, CSS, JavaScript, and Canvas 2D — no libraries, build tools, external fonts, or downloaded assets.
 
 ## Play
