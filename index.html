@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b1026">
+  <meta name="description" content="Metro Dash — an original Delhi metro-inspired three-lane endless runner.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23080b1e'/%3E%3Cpath d='M32 9 51 32 32 55 13 32Z' fill='%23ffc92e'/%3E%3Cpath d='M32 22 41 32 32 42 23 32Z' fill='%23080b1e'/%3E%3C/svg%3E">
+  <title>Metro Dash</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="stage" id="stage" data-screen="title">
+    <canvas id="game" aria-label="Metro Dash game stage"></canvas>
+    <div class="stage__shade" aria-hidden="true"></div>
+
+    <header class="hud" id="hud" aria-label="Run status">
+      <div class="hud__group">
+        <div class="stat">
+          <span class="stat__label">Score</span>
+          <span class="stat__value" id="score">0000</span>
+        </div>
+        <div class="stat stat--tokens">
+          <span class="coin-mark" aria-hidden="true"></span>
+          <span class="stat__label">Tokens</span>
+          <span class="stat__value" id="tokens">0</span>
+        </div>
+      </div>
+      <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause preview">
+        <span class="icon-pause" aria-hidden="true"></span>
+      </button>
+    </header>
+
+    <section class="overlay overlay--title" id="title-screen" aria-labelledby="game-title">
+      <div class="title-top">
+        <p class="eyebrow"><span class="eyebrow__dot"></span>Delhi-inspired · Endless runner</p>
+        <h1 class="logo" id="game-title" aria-label="Metro Dash">
+          <span class="logo__metro">Metro</span>
+          <span class="logo__dash">Dash</span>
+        </h1>
+        <p class="tagline">Three lanes. One more stop.<br>No last train.</p>
+      </div>
+
+      <div class="title-bottom">
+        <div class="control-card" aria-label="Controls">
+          <div class="control">
+            <span class="key">←</span><span class="key">→</span>
+            <span class="control__text">Switch lane</span>
+          </div>
+          <div class="control">
+            <span class="key">↑</span>
+            <span class="control__text">Jump</span>
+          </div>
+          <div class="control">
+            <span class="key">↓</span>
+            <span class="control__text">Slide</span>
+          </div>
+        </div>
+        <p class="control-note">Swipe on touch · arrow keys on desktop</p>
+        <button class="btn btn--primary" id="preview-btn" type="button">
+          Preview the world <span aria-hidden="true">→</span>
+        </button>
+        <p class="build-note">Player preview · obstacles, tokens and scoring next</p>
+      </div>
+    </section>
+
+    <section class="overlay overlay--modal" id="pause-screen" hidden>
+      <div class="panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <p class="eyebrow">Service held</p>
+        <h2 class="panel__title" id="pause-title">Paused</h2>
+        <p class="panel__copy">The train can wait. Your run is frozen exactly where you left it.</p>
+        <button class="btn btn--primary" id="resume-btn" type="button">Resume preview</button>
+        <button class="btn btn--ghost" id="pause-home-btn" type="button">Back to title</button>
+      </div>
+    </section>
+
+    <section class="overlay overlay--modal" id="gameover-screen" hidden>
+      <div class="panel panel--score" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+        <p class="eyebrow">End of the line</p>
+        <h2 class="panel__title" id="gameover-title">Run over</h2>
+        <div class="score-grid">
+          <div class="score-cell score-cell--main"><span>Score</span><strong id="final-score">0</strong></div>
+          <div class="score-cell"><span>Tokens</span><strong id="final-tokens">0</strong></div>
+          <div class="score-cell"><span>Best</span><strong id="final-best">0</strong></div>
+        </div>
+        <button class="btn btn--primary" id="again-btn" type="button">Run again</button>
+        <button class="btn btn--ghost" id="home-btn" type="button">Back to title</button>
+      </div>
+    </section>
+
+    <div class="preview-badge" id="debug-badge" hidden>Swipe or arrows · H toggles hitbox</div>
+  </main>
+
+  <noscript><p class="noscript">Metro Dash needs JavaScript enabled.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

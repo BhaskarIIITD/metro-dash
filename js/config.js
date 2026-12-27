@@ -1,0 +1,137 @@
+export const LOOP = Object.freeze({
+  step: 1 / 60,
+  maxFrame: 0.1,
+  maxSubSteps: 6,
+});
+
+export const PREVIEW = Object.freeze({
+  speed: 13.5,
+  rngSeed: 0x4d455452,
+});
+
+export const CAMERA = Object.freeze({
+  focalWidthFactor: 1.04,
+  nearZ: 4.6,
+  nearScreenY: 0.9,
+  horizonY: 0.333,
+});
+
+export const TRACK = Object.freeze({
+  laneX: Object.freeze([-1.16, 0, 1.16]),
+  deckHalf: 2.08,
+  edgeStripInner: 1.83,
+  edgeStripOuter: 1.95,
+  curbOuter: 2.08,
+  geometryNearZ: 1.5,
+  farZ: 150,
+  sleeperSpacing: 0.82,
+  sleeperHalfLength: 0.47,
+  sleeperDepth: 0.16,
+  sleeperMaxZ: 66,
+  railGauge: 0.62,
+  railTopY: 0.095,
+  railBaseWidth: 0.09,
+  railTopWidth: 0.038,
+  railNearZ: 2.1,
+  curbY: 0.055,
+});
+
+export const RAILING = Object.freeze({
+  inset: 0.1,
+  height: 0.84,
+  postSpacing: 4.2,
+  postWidth: 0.075,
+  postNearZ: 2.6,
+  postMaxZ: 72,
+  beamWidth: 0.055,
+});
+
+export const MASTS = Object.freeze({
+  inset: 0.07,
+  height: 2.45,
+  spacing: 11.5,
+  nearZ: 2.4,
+  maxZ: 108,
+  poleWidth: 0.052,
+  armLength: 0.44,
+  armThickness: 0.042,
+  lampRadius: 0.088,
+});
+
+export const MARKERS = Object.freeze({
+  spacing: 8,
+  count: 11,
+  laneStagger: 2.65,
+  nearZ: 5.25,
+  y: 1.02,
+  size: 0.23,
+});
+
+export const PLAYER = Object.freeze({
+  z: 4.6,
+  startLane: 1,
+  laneChangeTime: 0.12,
+  jumpVelocity: 7.8,
+  gravity: 22.5,
+  fastFallGravityScale: 3.2,
+  jumpBufferTime: 0.14,
+  slideTime: 0.62,
+  standWidth: 0.46,
+  standHeight: 1.56,
+  airHeight: 1.54,
+  slideWidth: 0.72,
+  slideHeight: 0.8,
+  runCycleSpeed: 13.5,
+});
+
+export const COLORS = Object.freeze({
+  skyTop: '#060a24',
+  skyMid: '#272769',
+  skyLow: '#e9796f',
+  skyHorizon: '#ffc57a',
+  sunHigh: '#fff0bd',
+  sunLow: '#ff9f5a',
+  star: 'rgba(255, 244, 220, 0.85)',
+  hazeTop: '#ef8e79',
+  hazeMid: '#8d5e86',
+  hazeDeep: '#342c65',
+  hazeBottom: '#090c22',
+  skylineFar: '#5b4783',
+  skylineFarWindow: 'rgba(255, 220, 160, 0.38)',
+  skylineNear: '#1a1b45',
+  skylineNearWindow: 'rgba(255, 208, 122, 0.68)',
+  deck: '#2e315a',
+  deckAltLight: 'rgba(255, 255, 255, 0.035)',
+  deckAltDark: 'rgba(4, 7, 22, 0.12)',
+  curb: '#a09cc2',
+  edgeYellow: '#f2b62f',
+  sleeper: '#161935',
+  railBase: '#4c547e',
+  railTop: '#e2e6f3',
+  railingPost: 'rgba(198, 196, 226, 0.82)',
+  railingBeam: 'rgba(221, 218, 242, 0.75)',
+  mast: 'rgba(205, 203, 232, 0.9)',
+  mastGlow: 'rgba(255, 190, 92, 0.2)',
+  mastLight: '#ffe7a8',
+  laneMarkers: Object.freeze(['#ff7a6b', '#ffd23f', '#3ddbd9']),
+  markerCore: 'rgba(7, 10, 28, 0.86)',
+  markerShadow: 'rgba(4, 6, 20, 0.32)',
+  fog: 'rgba(240, 146, 124, 0.34)',
+  hitbox: 'rgba(125, 245, 233, 0.95)',
+  runnerShadow: 'rgba(3, 5, 18, 0.42)',
+  runnerJacket: '#ffc52e',
+  runnerJacketShade: '#d48a12',
+  runnerPants: '#1c2248',
+  runnerPantsShade: '#121632',
+  runnerShoe: '#fff0d2',
+  runnerShoeSole: '#df644f',
+  runnerSkin: '#c9855b',
+  runnerSkinShade: '#a76845',
+  runnerHair: '#171530',
+  runnerBackpack: '#28b8aa',
+  runnerBackpackShade: '#168c85',
+  runnerBackpackLight: 'rgba(255, 255, 255, 0.24)',
+  runnerScarf: '#f2685a',
+  runnerScarfShade: '#c9483e',
+  runnerBand: 'rgba(255, 244, 220, 0.86)',
+});
