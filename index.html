@@ -26,7 +26,7 @@
           <span class="stat__value" id="tokens">0</span>
         </div>
       </div>
-      <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause preview">
+      <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause run">
         <span class="icon-pause" aria-hidden="true"></span>
       </button>
     </header>
@@ -39,6 +39,10 @@
           <span class="logo__dash">Dash</span>
         </h1>
         <p class="tagline">Three lanes. One more stop.<br>No last train.</p>
+        <p class="title-best" id="title-best">
+          <span class="title-best__label">Best run</span>
+          <strong class="title-best__value" id="title-best-value">—</strong>
+        </p>
       </div>
 
       <div class="title-bottom">
@@ -58,9 +62,9 @@
         </div>
         <p class="control-note">Swipe on touch · arrow keys on desktop</p>
         <button class="btn btn--primary" id="preview-btn" type="button">
-          Preview the world <span aria-hidden="true">→</span>
+          Start run <span aria-hidden="true">→</span>
         </button>
-        <p class="build-note">Player preview · obstacles, tokens and scoring next</p>
+        <p class="build-note">Sound and polish live · final testing next</p>
       </div>
     </section>
 
@@ -69,19 +73,19 @@
         <p class="eyebrow">Service held</p>
         <h2 class="panel__title" id="pause-title">Paused</h2>
         <p class="panel__copy">The train can wait. Your run is frozen exactly where you left it.</p>
-        <button class="btn btn--primary" id="resume-btn" type="button">Resume preview</button>
+        <button class="btn btn--primary" id="resume-btn" type="button">Resume run</button>
         <button class="btn btn--ghost" id="pause-home-btn" type="button">Back to title</button>
       </div>
     </section>
 
     <section class="overlay overlay--modal" id="gameover-screen" hidden>
       <div class="panel panel--score" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
-        <p class="eyebrow">End of the line</p>
+        <p class="eyebrow" id="gameover-eyebrow">End of the line</p>
         <h2 class="panel__title" id="gameover-title">Run over</h2>
         <div class="score-grid">
           <div class="score-cell score-cell--main"><span>Score</span><strong id="final-score">0</strong></div>
           <div class="score-cell"><span>Tokens</span><strong id="final-tokens">0</strong></div>
-          <div class="score-cell"><span>Best</span><strong id="final-best">0</strong></div>
+          <div class="score-cell score-cell--best"><span>Best</span><strong id="final-best">0</strong></div>
         </div>
         <button class="btn btn--primary" id="again-btn" type="button">Run again</button>
         <button class="btn btn--ghost" id="home-btn" type="button">Back to title</button>

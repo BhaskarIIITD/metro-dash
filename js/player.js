@@ -25,32 +25,39 @@ export class Player {
     this.jumpBuffer = 0;
     this.runPhase = 0;
     this.state = 'run';
+
+    // One-frame gameplay signals consumed by feedback (audio/particles).
+    this.justLanded = false;
+    this.justLandedHard = false;
   }
 
   handleAction(action) {
-    if (action === 'left') this.moveLane(-1);
-    else if (action === 'right') this.moveLane(1);
-    else if (action === 'jump') this.pressJump();
-    else if (action === 'slide') this.pressSlide();
+    let event = null;
+    if (action === 'left') event = this.moveLane(-1);
+    else if (action === 'right') event = this.moveLane(1);
+    else if (action === 'jump') event = this.pressJump();
+    else if (action === 'slide') event = this.pressSlide();
     this.refreshState();
+    return event;
   }
 
   moveLane(dir) {
     if (this.laneT >= 1) {
       const next = this.lane + dir;
-      if (next < 0 || next >= LANE_COUNT) return;
+      if (next < 0 || next >= LANE_COUNT) return null;
       this.fromLane = this.lane;
       this.lane = next;
       this.toLane = next;
       this.laneT = 0;
-      return;
+      return 'lane';
     }
 
     // One lane change can be queued while another is in progress.
-    if (this.pendingLaneDir !== 0) return;
+    if (this.pendingLaneDir !== 0) return null;
     const next = this.lane + dir;
-    if (next < 0 || next >= LANE_COUNT) return;
+    if (next < 0 || next >= LANE_COUNT) return null;
     this.pendingLaneDir = dir;
+    return 'lane';
   }
 
   pressJump() {
@@ -58,9 +65,10 @@ export class Player {
       // Up cancels a fast-fall and queues a jump for landing.
       this.fastFall = false;
       this.jumpBuffer = PLAYER.jumpBufferTime;
-      return;
+      return null;
     }
     this.startJump();
+    return 'jump';
   }
 
   pressSlide() {
@@ -68,9 +76,13 @@ export class Player {
       // Down drops quickly and slides on touchdown. The latest air input wins.
       this.fastFall = true;
       this.jumpBuffer = 0;
-      return;
+      return 'slide';
     }
-    if (!this.sliding) this.startSlide();
+    if (!this.sliding) {
+      this.startSlide();
+      return 'slide';
+    }
+    return null;
   }
 
   startJump() {
@@ -97,6 +109,9 @@ export class Player {
   }
 
   update(dt) {
+    this.justLanded = false;
+    this.justLandedHard = false;
+
     if (this.jumpBuffer > 0) {
       this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
     }
@@ -148,6 +163,8 @@ export class Player {
         this.y = 0;
         this.vy = 0;
         this.airborne = false;
+        this.justLanded = true;
+        this.justLandedHard = this.fastFall;
 
         if (this.fastFall) {
           this.fastFall = false;

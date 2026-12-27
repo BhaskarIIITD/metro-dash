@@ -51,9 +51,15 @@ export class FixedStepLoop {
         this.update(this.step);
         this.accumulator -= this.step;
         steps += 1;
+        // An update (run over, pause) can freeze the loop mid-frame; stop
+        // stepping and drop the leftover accumulator so nothing extrapolates.
+        if (this.paused) {
+          this.accumulator = 0;
+          break;
+        }
       }
       if (steps === this.maxSubSteps) this.accumulator = 0;
-      this.render(this.accumulator / this.step);
+      this.render(this.paused ? 1 : this.accumulator / this.step);
     }
 
     this.rafId = requestAnimationFrame(this.frame);
