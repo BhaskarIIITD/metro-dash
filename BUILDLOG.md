@@ -327,3 +327,62 @@ ame: Metro Dash Playtest, discoverable description). Instructs agent to use exis
   - Release readiness: **PASS (non-blocking notes)** per executed /ship + independent reviewer (no blocking findings, no confirmed bugs).
   - Known non-blocking: Step 5 stale token-count expectation (7 expected, 8 observed) pre-existing at e65ca3e; MCP playtest is deterministic logic/autopilot simulation (not browser touch/audio integration); minor BUILDLOG encoding artifacts from earlier shell-appended entries.
   - No gameplay files changed. No commit/push. No Day 5 started.
+
+## 17) Day 5 Capstone — Phase 1 (Game polish, this session)
+
+- **Scope:** homepage/visual presentation, clear instructions for new players, campaign environment distinctness check, power-up animations/feedback, campaign completion celebration, mobile UX, MCP bug detection, relevant unit+browser tests.
+- **Changes (gameplay-safe polish):**
+  - index.html: added "How to play" title on control card, clearer control labels (jump barrier/crate, slide under beam/banner), added new-player tip line, clearer control note (swipe + arrows/WASD + collect tokens/power-ups).
+  - styles.css: added Day 5 polish styles (control-card title, title tip, power-pill pop animation, powerup pickup pulse, campaign celebration panel styling, mobile tap-target/spacing tweaks, safe-area powerup bar offset).
+  - js/main.js: added campaign-all-cleared celebration on level 5 completion (celebration panel class/copy, sparkle+dust+audio feedback); added stronger power-up pickup feedback (extra dust + powerup bar pulse). No gameplay rules changed.
+  - Environment distinctness: confirmed 5 existing campaign themes (ajiv/kashmere/hauz/central/newdelhi) are wired via js/config.js + js/backdrop.js + js/renderer.js and used by campaign levels.
+- **MCP bug detection (actual):** 	est_collision 9/9 PASS, 	est_campaign 51/51 PASS, un_playtest(seeds=[1,2,3,42,12345], seconds=45, difficulties=["easy","normal","hard"], includeCampaign=true) PASS (30 runs, 15 campaign sims, 0 crashes, 0 issues). No confirmed bugs.
+- **Tests:** Step 4 44/44 PASS, Step 6 62/62 PASS, campaign 18/18 PASS, session2 15/15 PASS, session3 12/12 PASS. Browser smoke (Session 4 CDP script) **38/38 PASS** (endless/campaign/level complete+unlock/reset, Agent Lab 4 scenarios, desktop/mobile checks, no critical console errors). Step 5 not rerun in this phase (known pre-existing 26/27 baseline).
+
+## 18) Day 5 Capstone — Phase 2 (AI evaluation and security, this session)
+
+- **Scope:** reproducible evaluation suite for AI playtesting workflow; MCP valid/invalid/boundary input tests; bug-detection controlled fixtures; coverage/limitations; THREATS.md; secrets/credentials check; keep MCP local/bounded.
+
+- **Added:**
+  - mcp-server/eval.mjs — reproducible evaluation suite (Node ESM, no new deps). Covers valid deterministic tool runs, boundary inputs, invalid input rejection, controlled bug-detection fixtures (scoring mismatch, all-lanes-blocked spawn, unmet campaign objective), and actual MCP stdio protocol smoke (	ools/list, valid call, invalid call, boundary call).
+  - mcp-server/package.json script: 
+pm run eval.
+  - THREATS.md — threat model covering prompt injection, invalid/malicious input, resource exhaustion, arbitrary command execution, unauthorized actions, data leakage/secrets, supply-chain risk; mitigations and residual risks.
+
+- **Verification (actual):**
+  - cd mcp-server && node eval.mjs => **PASS (18/18)**.
+  - MCP smoke: 	est_collision 9/9 PASS, 	est_campaign 51/51 PASS, un_playtest PASS (30 runs, 0 issues).
+  - Secret-pattern scan (repo files excluding node_modules/.git): no obvious API key/token/private-key matches.
+
+- **Coverage/limitations (documented):**
+  - Covered: MCP tool discovery/listing, valid/invalid/boundary inputs, deterministic multi-seed playtest, campaign checks, collision checks, controlled detection fixtures, stdio protocol input rejection.
+  - Not covered: real browser touch/audio/device performance, visual rendering correctness, formal line coverage instrumentation, adversarial prompt-injection at model level beyond policy/permissions.
+
+- **No gameplay changes. MCP remains local stdio + bounded.**
+
+## 19) Day 5 Capstone — Phase 3 (Final release verification, this session)
+
+- **Scope:** Execute Playtest Skill, execute /ship, invoke independent reviewer agent, fix confirmed blocking issues, run final regression/browser tests, verify campaign progression/power-ups/Endless Mode/4 Agent Lab scenarios, update docs, create DEMO.md, document setup/MCP usage, report exact test results/remaining limitations.
+
+- **Playtest Skill (executed):** loaded playtest skill and ran required MCP checks: 	est_collision() 9/9 PASS; 	est_campaign() 51/51 PASS; un_playtest(seeds=[1,2,3,42,12345], seconds=45, difficulties=["easy","normal","hard"], includeCampaign=true) PASS (30 runs, 15 campaign sims, 0 crashes, 0 issues). No confirmed bugs.
+
+- **Independent reviewer (invoked):** session ses_d3e9bc0b4ffe3hy9fBPDgE72d5 => **APPROVE WITH NOTES / PASS (non-blocking notes)**, no blocking defects. Non-blocking notes: campaign-complete SFX implied "new best" when not true (js/main.js), duplicate ## Notes in README, minor power-pill animation overlap. Fixed first two; animation overlap left as minor polish note.
+
+- **/ship (executed):** opencode run --auto --format default "/ship" completed **PASS (non-blocking notes)**. Included git state, playtest, regressions/docs checks, and independent reviewer (session ses_d3e976557ffeijnjJAtHLlg4Re, APPROVE WITH NOTES). No commit/push/deploy.
+
+- **Final regression tests (actual, ok/FAIL lines):**
+  - Step 4: 44/44 PASS
+  - Step 5: 26/27 FAIL (1 known pre-existing baseline only: idle run reaches the centre low barrier with 7 tokens expects 7, got 8; e65ca3e)
+  - Step 6: 62/62 PASS
+  - Campaign: 18/18 PASS
+  - Session 2: 15/15 PASS
+  - Session 3: 12/12 PASS
+  - MCP eval: 18/18 PASS (mcp-server/eval.mjs)
+
+- **Browser smoke (actual):** Session 4 CDP smoke **38/38 PASS** after Phase 1 polish (endless/campaign start+objective+completion+unlock+reset, Agent Lab 4 scenarios, keyboard controls, pause/resume, desktop/mobile checks, no critical console errors).
+
+- **Verified preserved/working:** campaign progression (unlock/completion/best/reset), power-ups (shield/magnet/multiplier) logic/tests, Endless Mode, all 4 Agent Lab scenarios (loop/speed-check/low-barrier-debug/token-score-check).
+
+- **Docs updated/created:** README.md (Day 4/5 usage + security/eval notes), CHANGELOG.md (Day 5), BUILDLOG.md (Phases 1-3), DEMO.md (5-minute guide), THREATS.md.
+
+- **Final status:** Release readiness **PASS (non-blocking notes)**. No confirmed blocking bugs. No gameplay rule changes. No commit/push/deploy.

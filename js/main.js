@@ -489,13 +489,24 @@ function completeLevel() {
   levelTokensEl.textContent = String(run.tokensCollected);
   levelGoalEl.textContent = objectiveText(level.objective);
   const levelBest = bestScoreForLevel(campaignProgress, level.id);
-  levelCompleteEyebrowEl.textContent = `Level ${level.id} complete`;
-  levelCompleteTitleEl.textContent = 'Route cleared';
-  levelCompleteCopyEl.textContent = `${level.name} — ${level.objective.label}. Best: ${levelBest}.`;
   const hasNext = currentLevelIndex < CAMPAIGN_LEVELS.length - 1;
+  const allDone = !hasNext;
+  const panel = screens.levelcomplete.querySelector('.panel--score');
+  panel.classList.toggle('is-celebration', allDone);
+  levelCompleteEyebrowEl.textContent = allDone ? 'Campaign complete' : `Level ${level.id} complete`;
+  levelCompleteTitleEl.textContent = allDone ? 'All routes cleared!' : 'Route cleared';
+  levelCompleteCopyEl.textContent = allDone
+    ? `You cleared all 5 Delhi Metro routes. ${level.name} best: ${levelBest}. Total campaign complete!`
+    : `${level.name} — ${level.objective.label}. Best: ${levelBest}.`;
   nextLevelBtn.hidden = !hasNext;
   nextLevelBtn.textContent = hasNext ? `Next: Level ${CAMPAIGN_LEVELS[currentLevelIndex + 1].id}` : 'Campaign complete';
-  if (newBest) audio.newBest();
+  if (allDone) {
+    fx.spawnSparkle(player.x, Math.max(0.8, player.y + 1.0), PLAYER.z);
+    fx.spawnDust(player.x, PLAYER.z, 10, 1.2);
+    if (newBest) audio.newBest(); else audio.token();
+  } else if (newBest) {
+    audio.newBest();
+  }
   syncObjectiveHud();
   setScreen('levelcomplete');
   (hasNext ? nextLevelBtn : retryLevelBtn).focus({ preventScroll: true });
@@ -570,7 +581,13 @@ const loop = new FixedStepLoop({
         audio.slide(); // reuse existing SFX
       } else {
         fx.spawnSparkle(player.x, Math.max(0.8, player.y + 0.8), PLAYER.z);
+        fx.spawnDust(player.x, PLAYER.z, 6, 0.9);
         audio.token();
+        if (powerupBarEl) {
+          powerupBarEl.classList.remove('is-pickup');
+          void powerupBarEl.offsetWidth;
+          powerupBarEl.classList.add('is-pickup');
+        }
       }
     }
 

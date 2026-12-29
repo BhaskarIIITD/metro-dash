@@ -1300,3 +1300,63 @@ body {
 .level-card__status--locked{color:rgba(255,244,220,0.6);}
 .level-card__status--done{color:#9cffb0;}
 .level-card__best{display:block; font-size:11px; color:rgba(255,244,220,0.7); margin-top:2px;}
+
+/* Day 5 polish */
+.control-card__title {
+  grid-column: 1 / -1;
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.title-tip {
+  margin: 10px 0 0;
+  max-width: 320px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.powerup-bar { gap: 8px; flex-wrap: wrap; }
+.power-pill {
+  transition: transform 0.18s ease, opacity 0.18s ease;
+  animation: power-pop 0.22s ease-out;
+}
+@keyframes power-pop {
+  0% { transform: translateY(6px) scale(0.92); opacity: 0.4; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+.power-pill__time { min-width: 2.2em; text-align: right; }
+.panel--score.is-celebration {
+  border-color: rgba(255, 217, 74, 0.45);
+  box-shadow: 0 18px 50px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,217,74,0.15), 0 0 40px rgba(255, 201, 46, 0.16);
+}
+.panel--score.is-celebration .eyebrow { color: var(--yellow-hot); }
+.celebration-banner {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(255,201,46,0.2), rgba(99,230,255,0.12), rgba(255,139,209,0.16));
+  border: 1px solid rgba(255,244,220,0.14);
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.level-card__desc { color: var(--muted); font-size: 11px; line-height: 1.35; }
+@media (max-width: 420px) {
+  .title-tip { font-size: 11px; max-width: 280px; }
+  .btn { min-height: 46px; }
+  .control-card { gap: 8px; }
+  .panel { width: min(92vw, 420px); }
+  .panel__copy { font-size: 13px; }
+  .powerup-bar { top: calc(74px + env(safe-area-inset-top, 0px)); }
+}
+
+.powerup-bar.is-pickup .power-pill { animation: power-pulse 0.35s ease-out; }
+@keyframes power-pulse {
+  0% { transform: scale(0.96); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}

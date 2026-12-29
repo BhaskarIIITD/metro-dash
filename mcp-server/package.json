@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "metro-dash-mcp-server",
   "private": true,
   "type": "module",
@@ -6,7 +6,8 @@
   "description": "Local MCP server for Metro Dash playtesting (Day 4 Game Lab)",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "eval": "node eval.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",

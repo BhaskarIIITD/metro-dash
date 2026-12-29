@@ -96,3 +96,21 @@
 ### Notes
 - No gameplay/runtime behavior changed. Day 1-3 functionality preserved.
 - MCP server is local-dev tooling only; no REST API, dashboard, public backend, or paid services.
+
+## Day 5 - Capstone
+
+### Phase 1 - Game polish
+- Improved homepage instructions for new players (how-to-play card, clearer controls, gameplay tip).
+- Improved power-up pickup feedback (visual pulse/extra dust) and campaign level-complete celebration for all-routes-cleared.
+- Mobile UX polish (tap targets/spacing/safe-area powerup bar tweaks).
+- Confirmed 5 campaign environments remain visually distinct via existing themed palettes.
+
+### Phase 2 - AI evaluation and security
+- Added reproducible MCP evaluation suite (`mcp-server/eval.mjs`, `npm run eval`) covering valid/invalid/boundary inputs, controlled bug-detection fixtures, and MCP stdio protocol checks.
+- Added `THREATS.md` (prompt injection, input validation, resource limits, unauthorized actions, secrets/supply-chain, mitigations).
+- Verified no obvious secrets/credentials exposed; MCP tooling remains local and bounded.
+
+### Phase 3 - Final release verification
+- Executed Playtest Skill workflow and `/ship` release workflow.
+- Invoked independent reviewer agent and addressed non-blocking findings.
+- Ran final regression/browser/MCP verification; preserved Day 1-4 functionality.

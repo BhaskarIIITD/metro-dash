@@ -137,7 +137,13 @@ All tool inputs are validated (zod) and simulations are bounded (seeds/seconds/s
 3. In OpenCode, use the `metro-dash-lab` MCP tools directly, or run the `playtest` skill for the standard collision/campaign/multi-seed workflow.
 4. Run `/ship` for release-readiness checks (git state, playtest, regressions/docs, independent reviewer) and a PASS/FAIL report. `/ship` never commits, pushes, or deploys.
 
-### Notes
+### Security / Evaluation (Day 5)
+
+- Threat model: see `THREATS.md`.
+- Reproducible MCP evaluation suite: `cd mcp-server && node eval.mjs` (or `npm run eval`).
+- The evaluation covers valid/invalid/boundary MCP inputs, deterministic playtests, controlled bug-detection fixtures, and stdio protocol validation.
+
+## Notes
 
 - The MCP server is for local development/testing only; GitHub Pages deployment remains static.
 - Known pre-existing baseline test expectation: Step 5 temp unit test expects 7 tokens before the intro low-barrier crash but the actual value is 8 (confirmed against Day 2 baseline `e65ca3e`); not a Day 3/4 regression.
