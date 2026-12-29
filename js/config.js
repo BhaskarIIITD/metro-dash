@@ -97,6 +97,9 @@ export const OBSTACLE = Object.freeze({
   low: Object.freeze({ halfWidth: 0.46, halfDepth: 0.32, bottom: 0, top: 0.92 }),
   banner: Object.freeze({ halfWidth: 0.5, halfDepth: 0.3, bottom: 0.98, top: 2.12 }),
   block: Object.freeze({ halfWidth: 0.46, halfDepth: 0.36, bottom: 0, top: 2.35 }),
+  // New (Session 2): same movement rules as low/banner but distinct visuals/sizes.
+  crate: Object.freeze({ halfWidth: 0.42, halfDepth: 0.34, bottom: 0, top: 1.05 }),
+  beam: Object.freeze({ halfWidth: 0.52, halfDepth: 0.28, bottom: 0.9, top: 2.05 }),
   nearCull: 2.15,
   drawFar: 86,
   fadeSpan: 20,
@@ -109,6 +112,23 @@ export const TOKEN = Object.freeze({
   nearCull: 2.2,
   drawFar: 88,
   fadeSpan: 22,
+});
+
+export const POWERUP = Object.freeze({
+  halfWidth: 0.28,
+  halfHeight: 0.28,
+  halfDepth: 0.28,
+  nearCull: 2.2,
+  drawFar: 88,
+  fadeSpan: 22,
+  pool: 6,
+  spawnEveryMin: 10, // seconds
+  spawnEveryMax: 16,
+  duration: Object.freeze({ shield: 8, magnet: 7, multiplier: 8 }),
+  magnetRadiusX: 1.4,
+  magnetRadiusZ: 3.2,
+  magnetY: 2.2,
+  multiplier: 2,
 });
 
 export const COLLISION = Object.freeze({
@@ -222,4 +242,74 @@ export const COLORS = Object.freeze({
   tokenCore: '#a85f08',
   tokenRing: 'rgba(255, 243, 192, 0.8)',
   speedLine: 'rgba(255, 244, 220, 1)',
+  // Session 2: new obstacles / power-ups
+  crateFront: '#8a5a3a',
+  crateTop: '#c98b5d',
+  crateSide: '#5e3b27',
+  crateStripe: '#f2d38a',
+  crateMark: '#fff4dc',
+  beamPost: '#9aa3c7',
+  beamFront: '#d45d7a',
+  beamTop: '#f08aa3',
+  beamSide: '#8e2f4d',
+  beamStripe: '#fff1cf',
+  beamSign: '#fff4dc',
+  beamInk: '#7a2440',
+  powerShield: '#63e6ff',
+  powerShieldDark: '#1b8fb0',
+  powerMagnet: '#ff8bd1',
+  powerMagnetDark: '#b23b86',
+  powerMultiplier: '#9cff7a',
+  powerMultiplierDark: '#3f9b2f',
+});
+
+export const THEMES = Object.freeze({
+  default: Object.freeze({
+    name: 'Delhi Sunset',
+    skyTop: '#060a24', skyMid: '#272769', skyLow: '#e9796f', skyHorizon: '#ffc57a',
+    sunHigh: '#fff0bd', sunLow: '#ff9f5a', hazeTop: '#ef8e79', hazeMid: '#8d5e86', hazeDeep: '#342c65', hazeBottom: '#090c22',
+    skylineFar: '#5b4783', skylineNear: '#1a1b45', skylineRim: 'rgba(255, 198, 142, 0.42)',
+    skylineMetro: '#7866a4', skylineTrain: '#9279bc', fog: 'rgba(240, 146, 124, 0.34)',
+    deck: '#2e315a', deckAltLight: 'rgba(255,255,255,0.035)', deckAltDark: 'rgba(4,7,22,0.12)',
+  }),
+  rajiv: Object.freeze({
+    name: 'Rajiv Chowk',
+    skyTop: '#08102a', skyMid: '#2a2e74', skyLow: '#ff8a6a', skyHorizon: '#ffd18a',
+    sunHigh: '#fff3c8', sunLow: '#ffad63', hazeTop: '#f09a86', hazeMid: '#8a628f', hazeDeep: '#352d69', hazeBottom: '#0a0d24',
+    skylineFar: '#64508f', skylineNear: '#1d1f4a', skylineRim: 'rgba(255, 210, 150, 0.45)',
+    skylineMetro: '#8a76b8', skylineTrain: '#a38cd0', fog: 'rgba(245, 150, 120, 0.32)',
+    deck: '#30345f', deckAltLight: 'rgba(255,255,255,0.04)', deckAltDark: 'rgba(4,7,22,0.12)',
+  }),
+  kashmere: Object.freeze({
+    name: 'Kashmere Gate',
+    skyTop: '#0a1020', skyMid: '#2b3f63', skyLow: '#d98a74', skyHorizon: '#f7c28a',
+    sunHigh: '#fff0c6', sunLow: '#f0a86c', hazeTop: '#d99686', hazeMid: '#7a6a8e', hazeDeep: '#2f355f', hazeBottom: '#0a0e20',
+    skylineFar: '#5e648f', skylineNear: '#1b2442', skylineRim: 'rgba(255, 214, 170, 0.35)',
+    skylineMetro: '#7e8fc0', skylineTrain: '#9aa9d8', fog: 'rgba(210, 150, 130, 0.28)',
+    deck: '#2f3a58', deckAltLight: 'rgba(255,255,255,0.035)', deckAltDark: 'rgba(4,7,22,0.14)',
+  }),
+  hauz: Object.freeze({
+    name: 'Hauz Khas',
+    skyTop: '#04131c', skyMid: '#1d4b63', skyLow: '#6fb7a8', skyHorizon: '#ffd39a',
+    sunHigh: '#fff6d2', sunLow: '#ffbf7a', hazeTop: '#89b7a8', hazeMid: '#56758a', hazeDeep: '#223a5a', hazeBottom: '#07131f',
+    skylineFar: '#4e7a86', skylineNear: '#14283a', skylineRim: 'rgba(190, 255, 225, 0.28)',
+    skylineMetro: '#7bc0b4', skylineTrain: '#9fdad0', fog: 'rgba(120, 190, 170, 0.24)',
+    deck: '#244052', deckAltLight: 'rgba(255,255,255,0.035)', deckAltDark: 'rgba(2,8,18,0.14)',
+  }),
+  central: Object.freeze({
+    name: 'Central Secretariat',
+    skyTop: '#12091d', skyMid: '#4a2f6e', skyLow: '#f08a7c', skyHorizon: '#ffd08a',
+    sunHigh: '#ffeec2', sunLow: '#ff9f66', hazeTop: '#e98f8e', hazeMid: '#8a5a8a', hazeDeep: '#3a255f', hazeBottom: '#100a20',
+    skylineFar: '#6a4a86', skylineNear: '#24163f', skylineRim: 'rgba(255, 196, 150, 0.36)',
+    skylineMetro: '#9a78bf', skylineTrain: '#b08fd6', fog: 'rgba(236, 140, 140, 0.28)',
+    deck: '#352a58', deckAltLight: 'rgba(255,255,255,0.035)', deckAltDark: 'rgba(8,4,20,0.13)',
+  }),
+  newdelhi: Object.freeze({
+    name: 'New Delhi',
+    skyTop: '#050916', skyMid: '#1f2f66', skyLow: '#5d7fd8', skyHorizon: '#ffd27a',
+    sunHigh: '#fff2bf', sunLow: '#ffb36a', hazeTop: '#7ea0d8', hazeMid: '#5a6396', hazeDeep: '#222d66', hazeBottom: '#070b1d',
+    skylineFar: '#5a6ca8', skylineNear: '#18204a', skylineRim: 'rgba(255, 214, 140, 0.34)',
+    skylineMetro: '#88a4e6', skylineTrain: '#a8c0ff', fog: 'rgba(120, 150, 220, 0.24)',
+    deck: '#27305e', deckAltLight: 'rgba(255,255,255,0.04)', deckAltDark: 'rgba(3,6,20,0.13)',
+  }),
 });

@@ -25,11 +25,16 @@
           <span class="stat__label">Tokens</span>
           <span class="stat__value" id="tokens">0</span>
         </div>
+        <div class="stat stat--objective" id="objective-stat" hidden>
+          <span class="stat__label" id="objective-label">Goal</span>
+          <span class="stat__value stat__value--small" id="objective-text">-</span>
+        </div>
       </div>
       <button class="icon-btn" id="pause-btn" type="button" aria-label="Pause run">
         <span class="icon-pause" aria-hidden="true"></span>
       </button>
     </header>
+    <div class="powerup-bar" id="powerup-bar" aria-label="Active power-ups" aria-live="polite"></div>
 
     <section class="overlay overlay--title" id="title-screen" aria-labelledby="game-title">
       <div class="title-top">
@@ -62,10 +67,11 @@
         </div>
         <p class="control-note">Swipe on touch · arrow keys on desktop</p>
         <button class="btn btn--primary" id="preview-btn" type="button">
-          Start run <span aria-hidden="true">→</span>
+          Endless run <span aria-hidden="true">&#8594;</span>
         </button>
+        <button class="btn btn--ghost" id="campaign-btn" type="button">Campaign mode</button>
         <button class="btn btn--ghost btn--lab" id="lab-btn" type="button">Open Agent Lab</button>
-        <p class="build-note">Sound and polish live · final testing next</p>
+        <p class="build-note">Endless + 5-level campaign &middot; Agent Lab inside</p>
       </div>
     </section>
 
@@ -79,6 +85,34 @@
       </div>
     </section>
 
+
+    <section class="overlay overlay--modal" id="levels-screen" hidden>
+      <div class="panel panel--levels" role="dialog" aria-modal="true" aria-labelledby="levels-title">
+        <p class="eyebrow">Day 3 &middot; Campaign</p>
+        <h2 class="panel__title" id="levels-title">Select level</h2>
+        <p class="panel__copy">Five Delhi Metro routes. Clear the objective to finish each level.</p>
+        <div class="level-list" id="level-list" aria-label="Campaign levels"></div>
+        <p class="panel__copy panel__copy--small" id="campaign-progress-text">Level 1 unlocked.</p>
+        <button class="btn btn--ghost" id="reset-progress-btn" type="button">Reset campaign progress</button>
+        <button class="btn btn--ghost" id="levels-home-btn" type="button">Back to title</button>
+      </div>
+    </section>
+
+    <section class="overlay overlay--modal" id="levelcomplete-screen" hidden>
+      <div class="panel panel--score" role="dialog" aria-modal="true" aria-labelledby="levelcomplete-title">
+        <p class="eyebrow" id="levelcomplete-eyebrow">Level complete</p>
+        <h2 class="panel__title" id="levelcomplete-title">Route cleared</h2>
+        <p class="panel__copy" id="levelcomplete-copy">Objective complete.</p>
+        <div class="score-grid">
+          <div class="score-cell score-cell--main"><span>Score</span><strong id="level-score">0</strong></div>
+          <div class="score-cell"><span>Tokens</span><strong id="level-tokens">0</strong></div>
+          <div class="score-cell score-cell--best"><span>Goal</span><strong id="level-goal">-</strong></div>
+        </div>
+        <button class="btn btn--primary" id="next-level-btn" type="button">Next level</button>
+        <button class="btn btn--ghost" id="retry-level-btn" type="button">Replay level</button>
+        <button class="btn btn--ghost" id="levelcomplete-home-btn" type="button">Back to levels</button>
+      </div>
+    </section>
     <section class="overlay overlay--modal" id="gameover-screen" hidden>
       <div class="panel panel--score" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
         <p class="eyebrow" id="gameover-eyebrow">End of the line</p>

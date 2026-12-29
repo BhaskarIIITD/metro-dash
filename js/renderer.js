@@ -1,5 +1,5 @@
 import { Backdrop } from './backdrop.js';
-import { CAMERA, COLORS, FX, MASTS, OBSTACLE, PLAYER, PREVIEW, RAILING, RUN, TOKEN, TRACK } from './config.js';
+import { CAMERA, COLORS, FX, MASTS, OBSTACLE, PLAYER, PREVIEW, RAILING, RUN, TOKEN, TRACK, THEMES, POWERUP } from './config.js';
 import { clamp, mod, smoothstep } from './rng.js';
 
 const TAU = Math.PI * 2;
@@ -26,14 +26,24 @@ export class Renderer {
     this.wireStroke = null;
     this.speedEdgeL = null;
     this.speedEdgeR = null;
-    const orderSize = RUN.obstaclePool + RUN.tokenPool;
+    this.themeName = 'default';
+    this.palette = { ...COLORS, ...(THEMES.default || {}) };
+    const orderSize = RUN.obstaclePool + RUN.tokenPool + POWERUP.pool;
     this.order = new Int32Array(orderSize);
     this.orderZ = new Float64Array(orderSize);
+  }
+
+  setTheme(name = 'default') {
+    this.themeName = name;
+    this.palette = { ...COLORS, ...(THEMES[name] || THEMES.default || {}) };
+    this.backdrop.setTheme(name);
+    if (this.width > 0) this.resize(this.width, this.height, this.scale || 1);
   }
 
   resize(width, height, dpr) {
     this.width = width;
     this.height = height;
+    this.scale = dpr;
     this.cx = width / 2;
     this.horizonY = height * CAMERA.horizonY;
     this.focal = width * CAMERA.focalWidthFactor;
@@ -48,8 +58,8 @@ export class Renderer {
 
     const fogTop = this.horizonY - 1;
     const fog = this.ctx.createLinearGradient(0, fogTop, 0, this.horizonY + height * 0.14);
-    fog.addColorStop(0, COLORS.fog);
-    fog.addColorStop(0.26, COLORS.fog);
+    fog.addColorStop(0, this.palette.fog);
+    fog.addColorStop(0.26, this.palette.fog);
     fog.addColorStop(1, 'rgba(240, 146, 124, 0)');
     this.fog = fog;
 
@@ -57,10 +67,10 @@ export class Renderer {
     const wireNearY = this.horizonY + (this.cameraHeight - CATENARY.y) * (this.focal / CATENARY.nearZ);
     const wireFarY = this.horizonY + (this.cameraHeight - CATENARY.y) * (this.focal / TRACK.farZ);
     const wire = this.ctx.createLinearGradient(0, wireNearY, 0, wireFarY);
-    wire.addColorStop(0, COLORS.wire);
-    wire.addColorStop(0.5, COLORS.wire);
+    wire.addColorStop(0, this.palette.wire);
+    wire.addColorStop(0.5, this.palette.wire);
     wire.addColorStop(0.85, 'rgba(232, 230, 250, 0.16)');
-    wire.addColorStop(1, COLORS.wireFade);
+    wire.addColorStop(1, this.palette.wireFade);
     this.wireStroke = wire;
 
     const edgeL = this.ctx.createLinearGradient(0, 0, width * 0.18, 0);
@@ -118,19 +128,19 @@ export class Renderer {
     const zF = TRACK.farZ;
 
     // Viaduct deck, then subtle lane beds so all three lanes read instantly.
-    this.groundQuad(-TRACK.deckHalf, TRACK.deckHalf, zN, zF, 0, COLORS.deck);
+    this.groundQuad(-TRACK.deckHalf, TRACK.deckHalf, zN, zF, 0, this.palette.deck);
     for (let lane = 0; lane < 3; lane += 1) {
       const x = TRACK.laneX[lane];
-      const tint = lane === 1 ? COLORS.deckAltDark : COLORS.deckAltLight;
+      const tint = lane === 1 ? this.palette.deckAltDark : this.palette.deckAltLight;
       this.groundQuad(x - 0.5, x + 0.5, zN, zF, 0.003, tint);
     }
 
     // Curbs and the yellow platform-edge strips.
     const curbY = TRACK.curbY;
-    this.groundQuad(-TRACK.curbOuter, -TRACK.edgeStripOuter, zN, zF, curbY, COLORS.curb);
-    this.groundQuad(TRACK.edgeStripOuter, TRACK.curbOuter, zN, zF, curbY, COLORS.curb);
-    this.groundQuad(-TRACK.edgeStripOuter, -TRACK.edgeStripInner, zN, zF, curbY, COLORS.edgeYellow);
-    this.groundQuad(TRACK.edgeStripInner, TRACK.edgeStripOuter, zN, zF, curbY, COLORS.edgeYellow);
+    this.groundQuad(-TRACK.curbOuter, -TRACK.edgeStripOuter, zN, zF, curbY, this.palette.curb);
+    this.groundQuad(TRACK.edgeStripOuter, TRACK.curbOuter, zN, zF, curbY, this.palette.curb);
+    this.groundQuad(-TRACK.edgeStripOuter, -TRACK.edgeStripInner, zN, zF, curbY, this.palette.edgeYellow);
+    this.groundQuad(TRACK.edgeStripInner, TRACK.edgeStripOuter, zN, zF, curbY, this.palette.edgeYellow);
 
     this.drawSleepers(distance);
     this.drawRails();
@@ -149,7 +159,7 @@ export class Renderer {
       const zFront = z - depth / 2;
       for (let lane = 0; lane < 3; lane += 1) {
         const x = TRACK.laneX[lane];
-        this.groundQuad(x - halfLength, x + halfLength, zFront, z + depth / 2, 0.038, COLORS.sleeper);
+        this.groundQuad(x - halfLength, x + halfLength, zFront, z + depth / 2, 0.038, this.palette.sleeper);
         // A thin sunlit lip on the near edge gives each pad some depth as it passes.
         this.groundQuad(
           x - halfLength * 0.94,
@@ -157,7 +167,7 @@ export class Renderer {
           zFront,
           zFront + Math.min(0.045, depth * 0.3),
           0.041,
-          COLORS.sleeperTop,
+          this.palette.sleeperTop,
         );
       }
     }
@@ -180,7 +190,7 @@ export class Renderer {
           zN,
           zF,
           TRACK.railTopY - 0.034,
-          COLORS.railShadow,
+          this.palette.railShadow,
         );
       }
     }
@@ -194,7 +204,7 @@ export class Renderer {
           zN,
           zF,
           TRACK.railTopY - 0.028,
-          COLORS.railBase,
+          this.palette.railBase,
         );
       }
     }
@@ -208,7 +218,7 @@ export class Renderer {
           zN,
           zF,
           TRACK.railTopY,
-          COLORS.railTop,
+          this.palette.railTop,
         );
       }
     }
@@ -226,7 +236,7 @@ export class Renderer {
       TRACK.geometryNearZ,
       TRACK.farZ,
       y,
-      COLORS.railingBeam,
+      this.palette.railingBeam,
     );
     this.groundQuad(
       rightX - beamHalf,
@@ -234,14 +244,14 @@ export class Renderer {
       TRACK.geometryNearZ,
       TRACK.farZ,
       y,
-      COLORS.railingBeam,
+      this.palette.railingBeam,
     );
 
     const spacing = RAILING.postSpacing;
     const first = RAILING.postNearZ + mod(-distance, spacing);
     const maxK = Math.floor((RAILING.postMaxZ - first) / spacing);
     const ctx = this.ctx;
-    ctx.fillStyle = COLORS.railingPost;
+    ctx.fillStyle = this.palette.railingPost;
 
     for (let k = maxK; k >= 0; k -= 1) {
       const z = first + k * spacing;
@@ -287,23 +297,23 @@ export class Renderer {
         const lampX = side === 1 ? poleX - armLen : poleX + armLen;
         const lampY = topY + armH * 1.25;
 
-        ctx.fillStyle = COLORS.mast;
+        ctx.fillStyle = this.palette.mast;
         ctx.fillRect(poleX - poleW / 2, topY, poleW, baseY - topY + 1);
         ctx.fillRect(armX, topY - armH / 2, armLen, armH);
 
-        ctx.fillStyle = COLORS.mastGlow;
+        ctx.fillStyle = this.palette.mastGlow;
         ctx.beginPath();
         ctx.arc(lampX, lampY, Math.max(1.5, MASTS.lampRadius * s * 2.5), 0, TAU);
         ctx.fill();
 
-        ctx.fillStyle = COLORS.mastLight;
+        ctx.fillStyle = this.palette.mastLight;
         ctx.beginPath();
         ctx.arc(lampX, lampY, Math.max(0.8, MASTS.lampRadius * s), 0, TAU);
         ctx.fill();
       }
 
       // Portal cross-beam joining the two masts, with droppers down to the wires.
-      ctx.fillStyle = COLORS.mastBeam;
+      ctx.fillStyle = this.palette.mastBeam;
       ctx.fillRect(leftPole, topY - beamH / 2, rightPole - leftPole, beamH);
       const wireY = this.horizonY + (this.cameraHeight - CATENARY.y) * s;
       const dropperW = Math.max(1, 0.018 * s);
@@ -363,7 +373,9 @@ export class Renderer {
   drawWorldLayer(run, distance, splitZ, farLayer) {
     const obstacles = run.obstacles;
     const tokens = run.tokens;
+    const powerups = run.powerups || [];
     const obstacleCount = obstacles.length;
+    const tokenCount = tokens.length;
     const order = this.order;
     const orderZ = this.orderZ;
     let count = 0;
@@ -386,7 +398,7 @@ export class Renderer {
       count += 1;
     }
 
-    for (let i = 0; i < tokens.length; i += 1) {
+    for (let i = 0; i < tokenCount; i += 1) {
       const token = tokens[i];
       if (!token.active) continue;
       const z = token.at - distance;
@@ -404,6 +416,23 @@ export class Renderer {
       count += 1;
     }
 
+    for (let i = 0; i < powerups.length; i += 1) {
+      const p = powerups[i];
+      if (!p.active) continue;
+      const z = p.at - distance;
+      if (z <= POWERUP.nearCull || z >= POWERUP.drawFar) continue;
+      if ((z > splitZ) !== farLayer) continue;
+      let pos = count;
+      while (pos > 0 && orderZ[pos - 1] < z) {
+        order[pos] = order[pos - 1];
+        orderZ[pos] = orderZ[pos - 1];
+        pos -= 1;
+      }
+      order[pos] = obstacleCount + tokenCount + i;
+      orderZ[pos] = z;
+      count += 1;
+    }
+
     for (let i = 0; i < count; i += 1) {
       const code = order[i];
       const z = orderZ[i];
@@ -411,10 +440,14 @@ export class Renderer {
         const obstacle = obstacles[code];
         const fade = 1 - smoothstep(OBSTACLE.drawFar - OBSTACLE.fadeSpan, OBSTACLE.drawFar, z);
         this.drawObstacle(obstacle.type, obstacle.lane, z, fade);
-      } else {
+      } else if (code < obstacleCount + tokenCount) {
         const token = tokens[code - obstacleCount];
         const fade = 1 - smoothstep(TOKEN.drawFar - TOKEN.fadeSpan, TOKEN.drawFar, z);
         this.drawToken(token, z, fade, distance);
+      } else {
+        const p = powerups[code - obstacleCount - tokenCount];
+        const fade = 1 - smoothstep(POWERUP.drawFar - POWERUP.fadeSpan, POWERUP.drawFar, z);
+        this.drawPowerup(p, z, fade, distance);
       }
     }
 
@@ -424,6 +457,7 @@ export class Renderer {
   drawObstacle(typeName, lane, z, fade) {
     const ctx = this.ctx;
     const type = OBSTACLE[typeName];
+    if (!type) return;
     const laneX = TRACK.laneX[lane];
     const zNear = z - type.halfDepth;
     const zFar = z + type.halfDepth;
@@ -447,7 +481,7 @@ export class Renderer {
     ctx.globalAlpha = fade;
 
     // Soft contact shadow grounds every obstacle on the deck.
-    ctx.fillStyle = COLORS.obstacleShadow;
+    ctx.fillStyle = this.palette.obstacleShadow;
     ctx.beginPath();
     ctx.ellipse(
       (frontL + frontR) * 0.5,
@@ -460,7 +494,7 @@ export class Renderer {
     );
     ctx.fill();
 
-    if (typeName === 'banner') {
+    if (typeName === 'banner' || typeName === 'beam') {
       // Slim side posts with foot pads hold the overhead board; a sliding player fits under it.
       const postW = Math.max(1.2, 0.085 * sN);
       const postOffset = type.halfWidth - 0.05;
@@ -468,26 +502,34 @@ export class Renderer {
       const padH = Math.max(1.5, postW * 0.8);
       for (let side = -1; side <= 1; side += 2) {
         const postX = this.cx + (laneX + side * postOffset) * sN;
-        ctx.fillStyle = COLORS.bannerPost;
+        ctx.fillStyle = this.palette.bannerPost;
         ctx.fillRect(postX - postW / 2, topN, postW, groundY - topN + 1);
         // Slender shade strip down the post for a rounded metal read.
-        ctx.fillStyle = COLORS.bannerPostShade;
+        ctx.fillStyle = this.palette.bannerPostShade;
         ctx.fillRect(postX + postW * 0.12, topN + w * 0.02, Math.max(0.8, postW * 0.24), groundY - topN - w * 0.02);
         ctx.fillRect(postX - baseW / 2, groundY - padH, baseW, padH + 1);
       }
     }
 
-    let topColor = COLORS.blockTop;
-    let sideColor = COLORS.blockSide;
-    let frontColor = COLORS.blockFront;
+    let topColor = this.palette.blockTop;
+    let sideColor = this.palette.blockSide;
+    let frontColor = this.palette.blockFront;
     if (typeName === 'low') {
-      topColor = COLORS.lowTop;
-      sideColor = COLORS.lowSide;
-      frontColor = COLORS.lowFront;
+      topColor = this.palette.lowTop;
+      sideColor = this.palette.lowSide;
+      frontColor = this.palette.lowFront;
+    } else if (typeName === 'crate') {
+      topColor = this.palette.crateTop;
+      sideColor = this.palette.crateSide;
+      frontColor = this.palette.crateFront;
     } else if (typeName === 'banner') {
-      topColor = COLORS.bannerTop;
-      sideColor = COLORS.bannerSide;
-      frontColor = COLORS.bannerFront;
+      topColor = this.palette.bannerTop;
+      sideColor = this.palette.bannerSide;
+      frontColor = this.palette.bannerFront;
+    } else if (typeName === 'beam') {
+      topColor = this.palette.beamTop;
+      sideColor = this.palette.beamSide;
+      frontColor = this.palette.beamFront;
     }
 
     // Top face, visible inner side face, then the camera-facing front face.
@@ -525,7 +567,7 @@ export class Renderer {
       ctx.beginPath();
       ctx.rect(frontL, topN, w, bodyH);
       ctx.clip();
-      ctx.fillStyle = COLORS.lowStripe;
+      ctx.fillStyle = this.palette.lowStripe;
       const stripe = Math.max(3, w * 0.15);
       const skew = Math.min(bodyH * 0.55, w * 0.58);
       for (let k = -1; k < 5; k += 1) {
@@ -540,18 +582,18 @@ export class Renderer {
       }
       ctx.restore();
 
-      ctx.fillStyle = COLORS.lowLip;
+      ctx.fillStyle = this.palette.lowLip;
       ctx.fillRect(frontL, topN, w, Math.max(1.5, h * 0.11));
-      ctx.fillStyle = COLORS.lowTop;
+      ctx.fillStyle = this.palette.lowTop;
       ctx.fillRect(frontL, topN, w, Math.max(0.8, h * 0.035));
 
-      ctx.fillStyle = COLORS.lowBase;
+      ctx.fillStyle = this.palette.lowBase;
       ctx.fillRect(frontL, bodyBottom, w, plinthH);
 
       // Side bevels frame the hazard board.
-      ctx.fillStyle = COLORS.lowTop;
+      ctx.fillStyle = this.palette.lowTop;
       ctx.fillRect(frontL, topN, Math.max(1, w * 0.045), h);
-      ctx.fillStyle = COLORS.lowSide;
+      ctx.fillStyle = this.palette.lowSide;
       ctx.fillRect(frontR - Math.max(1, w * 0.055), topN, Math.max(1, w * 0.055), h);
 
       if (w > 13) {
@@ -559,22 +601,39 @@ export class Renderer {
         const studY = topN + h * 0.44;
         for (let side = 0; side < 2; side += 1) {
           const studX = frontL + w * (side === 0 ? 0.14 : 0.86);
-          ctx.fillStyle = COLORS.lowBase;
+          ctx.fillStyle = this.palette.lowBase;
           ctx.beginPath();
           ctx.arc(studX, studY, studR * 1.55, 0, TAU);
           ctx.fill();
-          ctx.fillStyle = COLORS.lowReflector;
+          ctx.fillStyle = this.palette.lowReflector;
           ctx.beginPath();
           ctx.arc(studX, studY, studR, 0, TAU);
           ctx.fill();
         }
       }
-    } else if (typeName === 'banner') {
-      // Teal overhead station sign: framed board, cream route-map panel and a yellow hazard lip.
-      ctx.fillStyle = COLORS.bannerTop;
+    } else if (typeName === 'crate') {
+      // Cargo crate: jump obstacle with straps and a warning mark.
+      ctx.fillStyle = this.palette.crateStripe;
+      ctx.fillRect(frontL + w * 0.18, topN, w * 0.12, h);
+      ctx.fillRect(frontL + w * 0.7, topN, w * 0.12, h);
+      ctx.fillRect(frontL, topN + h * 0.42, w, h * 0.12);
+      ctx.strokeStyle = this.palette.crateSide;
+      ctx.lineWidth = Math.max(1, w * 0.03);
+      ctx.strokeRect(frontL + w * 0.04, topN + h * 0.04, w * 0.92, h * 0.92);
+      ctx.fillStyle = this.palette.crateMark;
+      const cxm = frontL + w * 0.5;
+      const cym = topN + h * 0.48;
+      const ms = Math.min(w, h) * 0.18;
+      ctx.beginPath();
+      ctx.moveTo(cxm, cym - ms); ctx.lineTo(cxm + ms, cym); ctx.lineTo(cxm, cym + ms); ctx.lineTo(cxm - ms, cym); ctx.closePath();
+      ctx.fill();
+    } else if (typeName === 'banner' || typeName === 'beam') {
+      // Overhead sign/beam: slide under.
+      const isBeam = typeName === 'beam';
+      ctx.fillStyle = isBeam ? this.palette.beamTop : this.palette.bannerTop;
       ctx.fillRect(frontL, topN, w, Math.max(1.2, h * 0.085));
       const frameW = Math.max(1.2, w * 0.06);
-      ctx.fillStyle = COLORS.bannerSide;
+      ctx.fillStyle = isBeam ? this.palette.beamSide : this.palette.bannerSide;
       ctx.fillRect(frontL, topN, frameW, h);
       ctx.fillRect(frontR - frameW, topN, frameW, h);
 
@@ -582,13 +641,13 @@ export class Renderer {
       const signW = w * 0.78;
       const signY = topN + h * 0.28;
       const signH = h * 0.44;
-      ctx.fillStyle = COLORS.bannerSign;
+      ctx.fillStyle = isBeam ? this.palette.beamSign : this.palette.bannerSign;
       ctx.beginPath();
       ctx.roundRect(signX, signY, signW, signH, Math.min(signH * 0.28, w * 0.06));
       ctx.fill();
 
-      // Route line with four station dots.
-      ctx.fillStyle = COLORS.bannerSignInk;
+      // Route line / warning marks.
+      ctx.fillStyle = isBeam ? this.palette.beamInk : this.palette.bannerSignInk;
       const lineY = signY + signH * 0.3;
       const dotR = Math.max(1, signH * 0.075);
       ctx.fillRect(signX + signW * 0.08, lineY - dotR * 0.45, signW * 0.84, Math.max(1, dotR * 0.9));
@@ -603,7 +662,7 @@ export class Renderer {
       const chevH = signH * 0.3;
       const chevW = Math.max(2, signW * 0.075);
       const chevTop = signY + signH * 0.5;
-      ctx.strokeStyle = COLORS.bannerSignInk;
+      ctx.strokeStyle = isBeam ? this.palette.beamInk : this.palette.bannerSignInk;
       ctx.lineWidth = Math.max(1.3, chevH * 0.36);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -616,9 +675,9 @@ export class Renderer {
         ctx.stroke();
       }
 
-      ctx.fillStyle = COLORS.bannerLip;
+      ctx.fillStyle = isBeam ? this.palette.beamStripe : this.palette.bannerLip;
       ctx.fillRect(frontL, bottomN - h * 0.14, w, h * 0.14);
-      ctx.fillStyle = COLORS.bannerSide;
+      ctx.fillStyle = isBeam ? this.palette.beamSide : this.palette.bannerSide;
       ctx.fillRect(frontL, bottomN - h * 0.14, w, Math.max(0.8, h * 0.02));
 
       // Small warm sign lamps at the top corners.
@@ -627,11 +686,11 @@ export class Renderer {
         const lampY = topN + h * 0.145;
         for (let side = 0; side < 2; side += 1) {
           const lampX = frontL + w * (side === 0 ? 0.08 : 0.92);
-          ctx.fillStyle = COLORS.bannerSide;
+          ctx.fillStyle = this.palette.bannerSide;
           ctx.beginPath();
           ctx.arc(lampX, lampY, lampR * 1.6, 0, TAU);
           ctx.fill();
-          ctx.fillStyle = COLORS.mastLight;
+          ctx.fillStyle = this.palette.mastLight;
           ctx.beginPath();
           ctx.arc(lampX, lampY, lampR, 0, TAU);
           ctx.fill();
@@ -641,32 +700,32 @@ export class Renderer {
       // Full-height metro gate pillar: bevels, coral cap, hazard band and a layered token-diamond emblem.
       const bevelL = Math.max(1.2, w * 0.11);
       const bevelR = Math.max(1, w * 0.085);
-      ctx.fillStyle = COLORS.blockHighlight;
+      ctx.fillStyle = this.palette.blockHighlight;
       ctx.fillRect(frontL, topN, bevelL, h);
-      ctx.fillStyle = COLORS.blockSide;
+      ctx.fillStyle = this.palette.blockSide;
       ctx.fillRect(frontR - bevelR, topN, bevelR, h);
 
       const capH = Math.max(1.5, h * 0.075);
-      ctx.fillStyle = COLORS.blockCap;
+      ctx.fillStyle = this.palette.blockCap;
       ctx.fillRect(frontL, topN, w, capH);
       ctx.globalAlpha = fade * 0.85;
-      ctx.fillStyle = COLORS.blockTrim;
+      ctx.fillStyle = this.palette.blockTrim;
       ctx.fillRect(frontL, topN + capH, w, Math.max(0.8, h * 0.012));
       ctx.globalAlpha = fade;
 
       const bandY = topN + h * 0.33;
       const bandH = Math.max(2, h * 0.19);
-      ctx.fillStyle = COLORS.blockTrim;
+      ctx.fillStyle = this.palette.blockTrim;
       ctx.fillRect(frontL, bandY - Math.max(0.8, h * 0.014), w, Math.max(0.8, h * 0.014));
       ctx.fillRect(frontL, bandY + bandH, w, Math.max(0.8, h * 0.014));
-      ctx.fillStyle = COLORS.blockBand;
+      ctx.fillStyle = this.palette.blockBand;
       ctx.fillRect(frontL, bandY, w, bandH);
 
       ctx.save();
       ctx.beginPath();
       ctx.rect(frontL, bandY, w, bandH);
       ctx.clip();
-      ctx.fillStyle = COLORS.blockStripe;
+      ctx.fillStyle = this.palette.blockStripe;
       const stripe = Math.max(3, w * 0.14);
       for (let k = -1; k < 6; k += 1) {
         const x = frontL + k * (w * 0.25);
@@ -683,7 +742,7 @@ export class Renderer {
       const gx = frontL + w * 0.5;
       const gy = topN + h * 0.69;
       const gs = w * 0.13;
-      ctx.fillStyle = COLORS.blockGlyph;
+      ctx.fillStyle = this.palette.blockGlyph;
       ctx.beginPath();
       ctx.moveTo(gx, gy - gs);
       ctx.lineTo(gx + gs, gy);
@@ -691,7 +750,7 @@ export class Renderer {
       ctx.lineTo(gx - gs, gy);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = COLORS.blockFront;
+      ctx.fillStyle = this.palette.blockFront;
       const gi = gs * 0.46;
       ctx.beginPath();
       ctx.moveTo(gx, gy - gi);
@@ -700,7 +759,7 @@ export class Renderer {
       ctx.lineTo(gx - gi, gy);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = COLORS.blockBand;
+      ctx.fillStyle = this.palette.blockBand;
       const gc = gs * 0.2;
       ctx.beginPath();
       ctx.moveTo(gx, gy - gc);
@@ -710,10 +769,10 @@ export class Renderer {
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = COLORS.blockPlinth;
+      ctx.fillStyle = this.palette.blockPlinth;
       const plinthH = Math.max(1.5, h * 0.055);
       ctx.fillRect(frontL, bottomN - plinthH, w, plinthH);
-      ctx.fillStyle = COLORS.blockHighlight;
+      ctx.fillStyle = this.palette.blockHighlight;
       ctx.fillRect(frontL, bottomN - plinthH, bevelL, plinthH);
     }
 
@@ -732,39 +791,39 @@ export class Renderer {
     const squash = Math.max(0.22, Math.abs(Math.cos(spin)));
 
     ctx.globalAlpha = fade * 0.9;
-    ctx.fillStyle = COLORS.tokenGlow;
+    ctx.fillStyle = this.palette.tokenGlow;
     ctx.beginPath();
     ctx.ellipse(sx, sy, r * 1.75, r * 1.75, 0, 0, TAU);
     ctx.fill();
 
     ctx.globalAlpha = fade;
-    ctx.fillStyle = COLORS.tokenGoldDark;
+    ctx.fillStyle = this.palette.tokenGoldDark;
     ctx.beginPath();
     ctx.ellipse(sx, sy, r * squash, r, 0, 0, TAU);
     ctx.fill();
 
-    ctx.fillStyle = COLORS.tokenGold;
+    ctx.fillStyle = this.palette.tokenGold;
     ctx.beginPath();
     ctx.ellipse(sx, sy, r * squash * 0.86, r * 0.87, 0, 0, TAU);
     ctx.fill();
 
     // Bright rim ring keeps the coin readable as a metro token while it spins.
     if (squash > 0.28) {
-      ctx.strokeStyle = COLORS.tokenRing;
+      ctx.strokeStyle = this.palette.tokenRing;
       ctx.lineWidth = Math.max(1, r * 0.06);
       ctx.beginPath();
       ctx.ellipse(sx, sy, r * squash * 0.66, r * 0.67, 0, 0, TAU);
       ctx.stroke();
     }
 
-    ctx.fillStyle = COLORS.tokenGoldLight;
+    ctx.fillStyle = this.palette.tokenGoldLight;
     ctx.beginPath();
     ctx.ellipse(sx - r * squash * 0.24, sy - r * 0.22, r * squash * 0.22, r * 0.32, 0, 0, TAU);
     ctx.fill();
 
     if (squash > 0.42) {
       // Diamond emblem with a bright inlay.
-      ctx.fillStyle = COLORS.tokenCore;
+      ctx.fillStyle = this.palette.tokenCore;
       const dw = r * squash * 0.34;
       const dh = r * 0.3;
       ctx.beginPath();
@@ -774,7 +833,7 @@ export class Renderer {
       ctx.lineTo(sx - dw, sy);
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = COLORS.tokenGoldLight;
+      ctx.fillStyle = this.palette.tokenGoldLight;
       const iw = dw * 0.42;
       const ih = dh * 0.42;
       ctx.beginPath();
@@ -787,6 +846,67 @@ export class Renderer {
     }
   }
 
+  drawPowerup(p, z, fade, distance) {
+    const ctx = this.ctx;
+    const s = this.focal / z;
+    const sx = this.cx + TRACK.laneX[p.lane] * s;
+    const bob = Math.sin(distance * 0.18 + p.phase) * 0.08;
+    const sy = this.horizonY + (this.cameraHeight - (p.y + bob)) * s;
+    const r = 0.34 * s;
+    if (r < 0.8) return;
+    const kind = p.kind || 'shield';
+    const color = kind === 'shield' ? this.palette.powerShield : kind === 'magnet' ? this.palette.powerMagnet : this.palette.powerMultiplier;
+    const dark = kind === 'shield' ? this.palette.powerShieldDark : kind === 'magnet' ? this.palette.powerMagnetDark : this.palette.powerMultiplierDark;
+
+    ctx.globalAlpha = fade * 0.25;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r * 1.8, 0, TAU);
+    ctx.fill();
+
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = dark;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(sx, sy, r * 0.78, 0, TAU);
+    ctx.fill();
+
+    ctx.fillStyle = '#fffaf0';
+    ctx.strokeStyle = '#fffaf0';
+    ctx.lineWidth = Math.max(1, r * 0.12);
+    ctx.lineCap = 'round';
+    if (kind === 'shield') {
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - r * 0.42);
+      ctx.lineTo(sx + r * 0.36, sy - r * 0.18);
+      ctx.lineTo(sx + r * 0.28, sy + r * 0.22);
+      ctx.lineTo(sx, sy + r * 0.45);
+      ctx.lineTo(sx - r * 0.28, sy + r * 0.22);
+      ctx.lineTo(sx - r * 0.36, sy - r * 0.18);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'magnet') {
+      ctx.beginPath();
+      ctx.arc(sx, sy + r * 0.05, r * 0.28, Math.PI, 0);
+      ctx.lineTo(sx + r * 0.28, sy + r * 0.35);
+      ctx.lineTo(sx + r * 0.12, sy + r * 0.35);
+      ctx.lineTo(sx + r * 0.12, sy + r * 0.05);
+      ctx.arc(sx, sy + r * 0.05, r * 0.12, 0, Math.PI, true);
+      ctx.lineTo(sx - r * 0.12, sy + r * 0.35);
+      ctx.lineTo(sx - r * 0.28, sy + r * 0.35);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.font = `bold ${Math.max(8, r * 0.9)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('2x', sx, sy + r * 0.02);
+    }
+  }
+
   /** Original commuter: yellow jacket, teal backpack, coral scarf. Back view. */
   drawPlayer(player, showHitbox) {
     const ctx = this.ctx;
@@ -796,7 +916,7 @@ export class Renderer {
     const feetY = groundY - player.y * s;
     const shadowScale = clamp(1 - player.y * 0.3, 0.46, 1);
 
-    ctx.fillStyle = COLORS.runnerShadow;
+    ctx.fillStyle = this.palette.runnerShadow;
     ctx.beginPath();
     ctx.ellipse(
       baseX,
@@ -822,11 +942,11 @@ export class Renderer {
   }
 
   paintShoe(ctx, x, y) {
-    ctx.fillStyle = COLORS.runnerShoe;
+    ctx.fillStyle = this.palette.runnerShoe;
     ctx.beginPath();
     ctx.ellipse(x, y, 0.105, 0.05, 0, 0, TAU);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerShoeSole;
+    ctx.fillStyle = this.palette.runnerShoeSole;
     ctx.beginPath();
     ctx.ellipse(x, y + 0.028, 0.095, 0.022, 0, 0, TAU);
     ctx.fill();
@@ -844,7 +964,7 @@ export class Renderer {
   }
 
   paintArm(ctx, shoulderX, shoulderY, elbowX, elbowY, handX, handY) {
-    ctx.strokeStyle = COLORS.runnerJacket;
+    ctx.strokeStyle = this.palette.runnerJacket;
     ctx.lineWidth = 0.112;
     ctx.beginPath();
     ctx.moveTo(shoulderX, shoulderY);
@@ -852,7 +972,7 @@ export class Renderer {
     ctx.lineTo(handX, handY);
     ctx.stroke();
 
-    ctx.fillStyle = COLORS.runnerSkin;
+    ctx.fillStyle = this.palette.runnerSkin;
     ctx.beginPath();
     ctx.arc(handX, handY, 0.056, 0, TAU);
     ctx.fill();
@@ -869,13 +989,13 @@ export class Renderer {
     const headY = -1.31 + bob;
 
     // Scarf tails flutter behind the body.
-    ctx.strokeStyle = COLORS.runnerScarfShade;
+    ctx.strokeStyle = this.palette.runnerScarfShade;
     ctx.lineWidth = 0.075;
     ctx.beginPath();
     ctx.moveTo(-0.07, -1.12 + bob);
     ctx.quadraticCurveTo(-0.26, -1.15 + bob - tailLift - tailSway, -0.4, -0.98 + bob - tailLift + tailSway);
     ctx.stroke();
-    ctx.strokeStyle = COLORS.runnerScarf;
+    ctx.strokeStyle = this.palette.runnerScarf;
     ctx.lineWidth = 0.07;
     ctx.beginPath();
     ctx.moveTo(-0.06, -1.09 + bob);
@@ -910,7 +1030,7 @@ export class Renderer {
         -0.32 - liftL * 0.55,
         -0.13 + swingL,
         -0.045 - liftL,
-        COLORS.runnerPantsShade,
+        this.palette.runnerPantsShade,
       );
       this.paintLeg(
         ctx,
@@ -920,32 +1040,32 @@ export class Renderer {
         -0.32 - liftR * 0.55,
         0.13 + swingR,
         -0.045 - liftR,
-        COLORS.runnerPants,
+        this.palette.runnerPants,
       );
     } else if (!fast) {
-      this.paintLeg(ctx, -0.105, -0.6, -0.2, -0.46, -0.13, -0.25, COLORS.runnerPantsShade);
-      this.paintLeg(ctx, 0.105, -0.6, 0.21, -0.39, 0.17, -0.22, COLORS.runnerPants);
+      this.paintLeg(ctx, -0.105, -0.6, -0.2, -0.46, -0.13, -0.25, this.palette.runnerPantsShade);
+      this.paintLeg(ctx, 0.105, -0.6, 0.21, -0.39, 0.17, -0.22, this.palette.runnerPants);
     } else {
-      this.paintLeg(ctx, -0.105, -0.6, -0.16, -0.34, -0.18, -0.12, COLORS.runnerPantsShade);
-      this.paintLeg(ctx, 0.105, -0.6, 0.16, -0.33, 0.18, -0.1, COLORS.runnerPants);
+      this.paintLeg(ctx, -0.105, -0.6, -0.16, -0.34, -0.18, -0.12, this.palette.runnerPantsShade);
+      this.paintLeg(ctx, 0.105, -0.6, 0.16, -0.33, 0.18, -0.1, this.palette.runnerPants);
     }
 
     // Jacket with a reflective hem band.
-    ctx.fillStyle = COLORS.runnerJacket;
+    ctx.fillStyle = this.palette.runnerJacket;
     ctx.beginPath();
     ctx.roundRect(-0.24, -1.14 + bob, 0.48, 0.61, 0.16);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerJacketShade;
+    ctx.fillStyle = this.palette.runnerJacketShade;
     ctx.beginPath();
     ctx.roundRect(-0.24, -1.14 + bob, 0.075, 0.57, 0.035);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBand;
+    ctx.fillStyle = this.palette.runnerBand;
     ctx.beginPath();
     ctx.roundRect(-0.225, -0.77 + bob, 0.45, 0.055, 0.0275);
     ctx.fill();
 
     // Backpack shoulder straps peeking over the jacket.
-    ctx.strokeStyle = COLORS.runnerStrap;
+    ctx.strokeStyle = this.palette.runnerStrap;
     ctx.lineWidth = 0.05;
     ctx.beginPath();
     ctx.moveTo(-0.125, -1.095 + bob);
@@ -955,35 +1075,35 @@ export class Renderer {
     ctx.stroke();
 
     // Teal backpack.
-    ctx.fillStyle = COLORS.runnerBackpackShade;
+    ctx.fillStyle = this.palette.runnerBackpackShade;
     ctx.beginPath();
     ctx.roundRect(-0.185, -1.105 + bob, 0.37, 0.465, 0.11);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBackpack;
+    ctx.fillStyle = this.palette.runnerBackpack;
     ctx.beginPath();
     ctx.roundRect(-0.17, -1.12 + bob, 0.34, 0.45, 0.1);
     ctx.fill();
-    ctx.strokeStyle = COLORS.runnerBackpackShade;
+    ctx.strokeStyle = this.palette.runnerBackpackShade;
     ctx.lineWidth = 0.04;
     ctx.beginPath();
     ctx.arc(0, -1.115 + bob, 0.062, Math.PI, 0);
     ctx.stroke();
-    ctx.fillStyle = COLORS.runnerBackpackShade;
+    ctx.fillStyle = this.palette.runnerBackpackShade;
     ctx.beginPath();
     ctx.roundRect(-0.115, -0.86 + bob, 0.23, 0.13, 0.055);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBackpackLight;
+    ctx.fillStyle = this.palette.runnerBackpackLight;
     ctx.beginPath();
     ctx.roundRect(-0.135, -1.04 + bob, 0.045, 0.27, 0.022);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBand;
+    ctx.fillStyle = this.palette.runnerBand;
     ctx.beginPath();
     ctx.roundRect(-0.107, -0.842 + bob, 0.214, 0.015, 0.0075);
     ctx.fill();
 
     // Diamond patch on the front pocket.
     const patchY = -0.792 + bob;
-    ctx.fillStyle = COLORS.runnerPocketMark;
+    ctx.fillStyle = this.palette.runnerPocketMark;
     ctx.beginPath();
     ctx.moveTo(0, patchY - 0.034);
     ctx.lineTo(0.034, patchY);
@@ -991,7 +1111,7 @@ export class Renderer {
     ctx.lineTo(-0.034, patchY);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBackpackShade;
+    ctx.fillStyle = this.palette.runnerBackpackShade;
     ctx.beginPath();
     ctx.moveTo(0, patchY - 0.015);
     ctx.lineTo(0.015, patchY);
@@ -1001,20 +1121,20 @@ export class Renderer {
     ctx.fill();
 
     // Neck, scarf collar, and hair bun (back view).
-    ctx.fillStyle = COLORS.runnerSkin;
+    ctx.fillStyle = this.palette.runnerSkin;
     ctx.beginPath();
     ctx.roundRect(-0.055, -1.24 + bob, 0.11, 0.13, 0.04);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerScarf;
+    ctx.fillStyle = this.palette.runnerScarf;
     ctx.beginPath();
     ctx.roundRect(-0.185, -1.165 + bob, 0.37, 0.095, 0.047);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerScarfShade;
+    ctx.fillStyle = this.palette.runnerScarfShade;
     ctx.beginPath();
     ctx.roundRect(0.095, -1.16 + bob, 0.08, 0.085, 0.04);
     ctx.fill();
 
-    ctx.fillStyle = COLORS.runnerSkinShade;
+    ctx.fillStyle = this.palette.runnerSkinShade;
     ctx.beginPath();
     ctx.arc(-0.148, headY + 0.025, 0.038, 0, TAU);
     ctx.fill();
@@ -1022,14 +1142,14 @@ export class Renderer {
     ctx.arc(0.148, headY + 0.025, 0.038, 0, TAU);
     ctx.fill();
 
-    ctx.fillStyle = COLORS.runnerHair;
+    ctx.fillStyle = this.palette.runnerHair;
     ctx.beginPath();
     ctx.arc(0, headY - 0.165, 0.066, 0, TAU);
     ctx.fill();
     ctx.beginPath();
     ctx.arc(0, headY, 0.158, 0, TAU);
     ctx.fill();
-    ctx.strokeStyle = COLORS.runnerScarf;
+    ctx.strokeStyle = this.palette.runnerScarf;
     ctx.lineWidth = 0.028;
     ctx.beginPath();
     ctx.moveTo(-0.05, headY - 0.118);
@@ -1042,7 +1162,7 @@ export class Renderer {
     ctx.stroke();
 
     // Over-ear headphones: band arches over the bun, cups sit over the ears.
-    ctx.strokeStyle = COLORS.runnerHeadphones;
+    ctx.strokeStyle = this.palette.runnerHeadphones;
     ctx.lineWidth = 0.034;
     ctx.beginPath();
     ctx.arc(0, headY - 0.005, 0.172, Math.PI * 1.1, Math.PI * 1.9);
@@ -1050,11 +1170,11 @@ export class Renderer {
     for (let side = -1; side <= 1; side += 2) {
       const cupX = side * 0.165;
       const cupY = headY + 0.022;
-      ctx.fillStyle = COLORS.runnerHeadphones;
+      ctx.fillStyle = this.palette.runnerHeadphones;
       ctx.beginPath();
       ctx.roundRect(cupX - 0.04, cupY - 0.066, 0.08, 0.132, 0.038);
       ctx.fill();
-      ctx.fillStyle = COLORS.runnerHeadphonesTrim;
+      ctx.fillStyle = this.palette.runnerHeadphonesTrim;
       ctx.beginPath();
       ctx.roundRect(cupX - 0.016, cupY - 0.036, 0.032, 0.072, 0.016);
       ctx.fill();
@@ -1065,13 +1185,13 @@ export class Renderer {
     const headY = -0.63;
 
     // Scarf streaming left.
-    ctx.strokeStyle = COLORS.runnerScarfShade;
+    ctx.strokeStyle = this.palette.runnerScarfShade;
     ctx.lineWidth = 0.075;
     ctx.beginPath();
     ctx.moveTo(-0.07, -0.56);
     ctx.quadraticCurveTo(-0.26, -0.62, -0.39, -0.55);
     ctx.stroke();
-    ctx.strokeStyle = COLORS.runnerScarf;
+    ctx.strokeStyle = this.palette.runnerScarf;
     ctx.lineWidth = 0.07;
     ctx.beginPath();
     ctx.moveTo(-0.06, -0.54);
@@ -1083,25 +1203,25 @@ export class Renderer {
     this.paintArm(ctx, 0.19, -0.43, 0.32, -0.36, 0.39, -0.21);
 
     // Folded legs planted wide.
-    this.paintLeg(ctx, -0.11, -0.22, -0.25, -0.15, -0.32, -0.055, COLORS.runnerPantsShade);
-    this.paintLeg(ctx, 0.11, -0.22, 0.25, -0.15, 0.32, -0.055, COLORS.runnerPants);
+    this.paintLeg(ctx, -0.11, -0.22, -0.25, -0.15, -0.32, -0.055, this.palette.runnerPantsShade);
+    this.paintLeg(ctx, 0.11, -0.22, 0.25, -0.15, 0.32, -0.055, this.palette.runnerPants);
 
     // Low jacket body.
-    ctx.fillStyle = COLORS.runnerJacket;
+    ctx.fillStyle = this.palette.runnerJacket;
     ctx.beginPath();
     ctx.roundRect(-0.26, -0.53, 0.52, 0.38, 0.15);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerJacketShade;
+    ctx.fillStyle = this.palette.runnerJacketShade;
     ctx.beginPath();
     ctx.roundRect(-0.26, -0.53, 0.075, 0.35, 0.035);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBand;
+    ctx.fillStyle = this.palette.runnerBand;
     ctx.beginPath();
     ctx.roundRect(-0.245, -0.255, 0.49, 0.05, 0.025);
     ctx.fill();
 
     // Backpack straps pulled tight over the shoulders.
-    ctx.strokeStyle = COLORS.runnerStrap;
+    ctx.strokeStyle = this.palette.runnerStrap;
     ctx.lineWidth = 0.05;
     ctx.beginPath();
     ctx.moveTo(-0.135, -0.505);
@@ -1111,30 +1231,30 @@ export class Renderer {
     ctx.stroke();
 
     // Backpack pressed low on the back.
-    ctx.fillStyle = COLORS.runnerBackpackShade;
+    ctx.fillStyle = this.palette.runnerBackpackShade;
     ctx.beginPath();
     ctx.roundRect(-0.2, -0.515, 0.4, 0.33, 0.11);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBackpack;
+    ctx.fillStyle = this.palette.runnerBackpack;
     ctx.beginPath();
     ctx.roundRect(-0.185, -0.53, 0.37, 0.32, 0.1);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBackpackShade;
+    ctx.fillStyle = this.palette.runnerBackpackShade;
     ctx.beginPath();
     ctx.roundRect(-0.12, -0.35, 0.24, 0.105, 0.045);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBackpackLight;
+    ctx.fillStyle = this.palette.runnerBackpackLight;
     ctx.beginPath();
     ctx.roundRect(-0.15, -0.47, 0.045, 0.2, 0.022);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBand;
+    ctx.fillStyle = this.palette.runnerBand;
     ctx.beginPath();
     ctx.roundRect(-0.112, -0.333, 0.224, 0.015, 0.0075);
     ctx.fill();
 
     // Diamond patch on the front pocket.
     const patchY = -0.288;
-    ctx.fillStyle = COLORS.runnerPocketMark;
+    ctx.fillStyle = this.palette.runnerPocketMark;
     ctx.beginPath();
     ctx.moveTo(0, patchY - 0.03);
     ctx.lineTo(0.03, patchY);
@@ -1142,7 +1262,7 @@ export class Renderer {
     ctx.lineTo(-0.03, patchY);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerBackpackShade;
+    ctx.fillStyle = this.palette.runnerBackpackShade;
     ctx.beginPath();
     ctx.moveTo(0, patchY - 0.013);
     ctx.lineTo(0.013, patchY);
@@ -1152,20 +1272,20 @@ export class Renderer {
     ctx.fill();
 
     // Neck, scarf, head.
-    ctx.fillStyle = COLORS.runnerSkin;
+    ctx.fillStyle = this.palette.runnerSkin;
     ctx.beginPath();
     ctx.roundRect(-0.052, -0.57, 0.104, 0.11, 0.038);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerScarf;
+    ctx.fillStyle = this.palette.runnerScarf;
     ctx.beginPath();
     ctx.roundRect(-0.18, -0.585, 0.36, 0.09, 0.045);
     ctx.fill();
-    ctx.fillStyle = COLORS.runnerScarfShade;
+    ctx.fillStyle = this.palette.runnerScarfShade;
     ctx.beginPath();
     ctx.roundRect(0.09, -0.58, 0.08, 0.08, 0.04);
     ctx.fill();
 
-    ctx.fillStyle = COLORS.runnerSkinShade;
+    ctx.fillStyle = this.palette.runnerSkinShade;
     ctx.beginPath();
     ctx.arc(-0.125, headY + 0.02, 0.032, 0, TAU);
     ctx.fill();
@@ -1173,7 +1293,7 @@ export class Renderer {
     ctx.arc(0.125, headY + 0.02, 0.032, 0, TAU);
     ctx.fill();
 
-    ctx.fillStyle = COLORS.runnerHair;
+    ctx.fillStyle = this.palette.runnerHair;
     ctx.beginPath();
     ctx.arc(0.082, headY - 0.078, 0.048, 0, TAU);
     ctx.fill();
@@ -1187,7 +1307,7 @@ export class Renderer {
     ctx.stroke();
 
     // Headphones stay on through the slide.
-    ctx.strokeStyle = COLORS.runnerHeadphones;
+    ctx.strokeStyle = this.palette.runnerHeadphones;
     ctx.lineWidth = 0.03;
     ctx.beginPath();
     ctx.arc(0, headY - 0.004, 0.146, Math.PI * 1.1, Math.PI * 1.9);
@@ -1195,11 +1315,11 @@ export class Renderer {
     for (let side = -1; side <= 1; side += 2) {
       const cupX = side * 0.14;
       const cupY = headY + 0.018;
-      ctx.fillStyle = COLORS.runnerHeadphones;
+      ctx.fillStyle = this.palette.runnerHeadphones;
       ctx.beginPath();
       ctx.roundRect(cupX - 0.035, cupY - 0.056, 0.07, 0.112, 0.032);
       ctx.fill();
-      ctx.fillStyle = COLORS.runnerHeadphonesTrim;
+      ctx.fillStyle = this.palette.runnerHeadphonesTrim;
       ctx.beginPath();
       ctx.roundRect(cupX - 0.014, cupY - 0.03, 0.028, 0.06, 0.014);
       ctx.fill();
@@ -1259,7 +1379,7 @@ export class Renderer {
     const drift = distance * (1.8 + t * 2.2);
 
     ctx.save();
-    ctx.strokeStyle = COLORS.speedLine;
+    ctx.strokeStyle = this.palette.speedLine;
     ctx.lineWidth = Math.max(1, this.width * 0.0015);
     ctx.lineCap = 'round';
     for (let i = 0; i < count; i += 1) {
@@ -1297,12 +1417,12 @@ export class Renderer {
     const ctx = this.ctx;
 
     ctx.save();
-    ctx.strokeStyle = COLORS.hitbox;
+    ctx.strokeStyle = this.palette.hitbox;
     ctx.lineWidth = 2;
     ctx.setLineDash(HITBOX_DASH);
     ctx.strokeRect(baseX - width / 2, bottom - height, width, height);
     ctx.setLineDash([]);
-    ctx.fillStyle = COLORS.hitbox;
+    ctx.fillStyle = this.palette.hitbox;
     ctx.fillRect(baseX - width / 2 - 4, bottom - 1, 8, 2);
     ctx.restore();
   }

@@ -1,4 +1,4 @@
-import { CAMERA, COLORS, PREVIEW } from './config.js';
+import { CAMERA, COLORS, PREVIEW, THEMES } from './config.js';
 import { mod, mulberry32 } from './rng.js';
 
 const TAU = Math.PI * 2;
@@ -41,7 +41,9 @@ function drawWindows(ctx, x, baseY, w, h, tileW, tileH, rand, color, near) {
   }
 }
 
+let _P = COLORS;
 function drawBuilding(ctx, x, baseY, w, h, tileW, tileH, rand, color, windowColor, near) {
+  const COLORS = _P;
   ctx.fillStyle = color;
   ctx.fillRect(x, baseY - h, w, h + 1);
 
@@ -97,6 +99,7 @@ function drawBuilding(ctx, x, baseY, w, h, tileW, tileH, rand, color, windowColo
 }
 
 function drawQutubTower(ctx, cx, baseY, tileH, color) {
+  const COLORS = _P;
   ctx.fillStyle = color;
 
   const towerH = tileH * 0.95;
@@ -146,6 +149,7 @@ function drawQutubTower(ctx, cx, baseY, tileH, color) {
 }
 
 function drawDomeTomb(ctx, cx, baseY, tileH, color, windowColor) {
+  const COLORS = _P;
   ctx.fillStyle = color;
 
   const h = tileH * 0.88;
@@ -371,6 +375,7 @@ function drawAutoRickshaw(ctx, cx, baseY, tileW, color, lamp) {
  * crossing in front of the far skyline (resize only, scrolls with the layer).
  */
 function drawMetroLine(ctx, tileW, tileH, baseY, color, trainColor, lightColor, glowColor) {
+  const COLORS = _P;
   const deckY = baseY - tileH * 0.275;
   const deckH = Math.max(2, tileH * 0.032);
   const deckBottom = deckY + deckH;
@@ -444,6 +449,15 @@ export class Backdrop {
     this.sky = null;
     this.far = null;
     this.near = null;
+    this.themeName = 'default';
+    this.palette = { ...COLORS, ...(THEMES.default || {}) };
+  }
+
+  setTheme(name = 'default') {
+    if (this.themeName === name && this.sky) return;
+    this.themeName = name;
+    this.palette = { ...COLORS, ...(THEMES[name] || THEMES.default || {}) };
+    if (this.width > 0) this.resize(this.width, this.height, this.scale);
   }
 
   resize(width, height, scale) {
@@ -477,6 +491,8 @@ export class Backdrop {
   }
 
   createSky() {
+    const COLORS = this.palette;
+    _P = this.palette;
     const { width: W, height: H } = this;
     const layer = createLayer(W, H, this.scale);
     const { ctx } = layer;
@@ -594,6 +610,8 @@ export class Backdrop {
   }
 
   createSkyline(tileW, tileH, near) {
+    const COLORS = this.palette;
+    _P = this.palette;
     const layer = createLayer(tileW, tileH, this.scale);
     const { ctx } = layer;
     const color = near ? COLORS.skylineNear : COLORS.skylineFar;

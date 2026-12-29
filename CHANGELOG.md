@@ -38,3 +38,33 @@
 - Registry/API mismatch: the registry expected `run_token_score_probe` but `js/main.js` exposed `runTokenScoreProbe`; the method name was aligned.
 - Token probe result `note` was nested inside `result`; moved to top level to match the collision probe.
 - Tool-result context summaries (e.g., `expected=70, actual=70, status=PASS, tokens=1, distance=69.26`) are now included in the execution log.
+
+## Day 3 - Marathon
+
+### Added (Session 1 - Campaign foundation)
+- 5-level campaign mode with level selection and level-complete screens.
+- Per-level objectives (distance/tokens/score/survive), station names, and progressive speed/difficulty tuning.
+- Campaign objective HUD during runs; campaign-aware pause/gameover actions.
+
+### Added (Session 2 - Environments, obstacles, power-ups)
+- 5 distinct procedural Delhi station environment themes (Rajiv Chowk, Kashmere Gate, Hauz Khas, Central Secretariat, New Delhi).
+- 2 new obstacle types: crate (jump) and beam (slide), spawned as fair same-category variants when enabled.
+- Power-ups: shield (one-hit), magnet (timed token pull), 2x score multiplier (timed), with HUD status/duration indicators.
+- Power-up pool/effects in run logic; pickup/shield feedback reusing existing SFX/particles.
+
+### Added (Session 3 - Persistent progression)
+- Campaign progression persistence in localStorage (`metroDash.campaign.v1`) with safe normalization for missing/corrupted data.
+- Level unlock/completion tracking, locked/unlocked/completed UI, per-level best scores.
+- Campaign progress reset with confirmation.
+
+### Added (Session 4 - Final regression/docs)
+- Final regression test pass across unit and browser smoke tests.
+- Documentation updates for campaign, power-ups, progression, and test results.
+
+### Fixed
+- Session 2: power-up spawn RNG consumption was gated behind `powerupsEnabled` to preserve deterministic default-run tests.
+- Session 4: restored deterministic default-run RNG by not consuming power-up RNG when power-ups are disabled.
+
+### Notes
+- Endless mode and Day 2 Agent Lab preserved.
+- No external dependencies/assets added.

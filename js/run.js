@@ -1,4 +1,4 @@
-import { COLLISION, OBSTACLE, PLAYER, RUN, TOKEN, TRACK } from './config.js';
+import { COLLISION, OBSTACLE, PLAYER, POWERUP, RUN, TOKEN, TRACK } from './config.js';
 import { mulberry32 } from './rng.js';
 
 // ---------------------------------------------------------------------------
@@ -216,21 +216,28 @@ export const PATTERNS = Object.freeze({
 // Speed and distance curve shared by the simulation and the spawner.
 // ---------------------------------------------------------------------------
 
-const CAP_TIME = (RUN.speedMax - RUN.speedStart) / RUN.speedAccel;
-const CAP_DISTANCE =
-  RUN.speedStart * CAP_TIME + 0.5 * RUN.speedAccel * CAP_TIME * CAP_TIME;
-
-export function speedAtTime(time) {
-  if (time <= 0) return RUN.speedStart;
-  return Math.min(RUN.speedMax, RUN.speedStart + RUN.speedAccel * time);
+function capFor(cfg) {
+  const capTime = (cfg.speedMax - cfg.speedStart) / cfg.speedAccel;
+  return {
+    capTime,
+    capDistance: cfg.speedStart * capTime + 0.5 * cfg.speedAccel * capTime * capTime,
+  };
 }
 
-export function distanceAtTime(time) {
+const DEFAULT_CAP = capFor(RUN);
+
+export function speedAtTime(time, cfg = RUN) {
+  if (time <= 0) return cfg.speedStart;
+  return Math.min(cfg.speedMax, cfg.speedStart + cfg.speedAccel * time);
+}
+
+export function distanceAtTime(time, cfg = RUN) {
   if (time <= 0) return 0;
-  if (time < CAP_TIME) {
-    return RUN.speedStart * time + 0.5 * RUN.speedAccel * time * time;
+  const { capTime, capDistance } = cfg === RUN ? DEFAULT_CAP : capFor(cfg);
+  if (time < capTime) {
+    return cfg.speedStart * time + 0.5 * cfg.speedAccel * time * time;
   }
-  return CAP_DISTANCE + RUN.speedMax * (time - CAP_TIME);
+  return capDistance + cfg.speedMax * (time - capTime);
 }
 
 // ---------------------------------------------------------------------------
@@ -245,14 +252,14 @@ function ramp(from, to, time) {
 }
 
 /** Returns [easy, medium, hard] shares (summing to 1) for a pattern arrival time. */
-export function tierWeightsAt(time) {
-  if (time <= RUN.easyOnlyUntil) return [1, 0, 0];
-  if (time < RUN.mediumRampEnd) {
-    const medium = ramp(RUN.easyOnlyUntil, RUN.mediumRampEnd, time);
+export function tierWeightsAt(time, cfg = RUN) {
+  if (time <= cfg.easyOnlyUntil) return [1, 0, 0];
+  if (time < cfg.mediumRampEnd) {
+    const medium = ramp(cfg.easyOnlyUntil, cfg.mediumRampEnd, time);
     return [1 - medium, medium, 0];
   }
-  if (time <= RUN.hardRampStart) return [0, 1, 0];
-  const hard = RUN.hardShare * ramp(RUN.hardRampStart, RUN.hardRampEnd, time);
+  if (time <= cfg.hardRampStart) return [0, 1, 0];
+  const hard = cfg.hardShare * ramp(cfg.hardRampStart, cfg.hardRampEnd, time);
   return [0, 1 - hard, hard];
 }
 
@@ -263,14 +270,24 @@ export function tierWeightsAt(time) {
 // ---------------------------------------------------------------------------
 
 export class Run {
-  constructor() {
-    this.obstacles = new Array(RUN.obstaclePool);
-    for (let i = 0; i < RUN.obstaclePool; i += 1) {
+  constructor(config = RUN) {
+    // Back-compat: older code passed a numeric seed.
+    if (typeof config === 'number') {
+      this.cfg = { ...RUN, rngSeed: config >>> 0 };
+    } else {
+      this.cfg = { ...RUN, ...config };
+    }
+    this.obstacles = new Array(this.cfg.obstaclePool);
+    for (let i = 0; i < this.cfg.obstaclePool; i += 1) {
       this.obstacles[i] = { active: false, type: 'low', lane: 0, at: 0 };
     }
-    this.tokens = new Array(RUN.tokenPool);
-    for (let i = 0; i < RUN.tokenPool; i += 1) {
+    this.tokens = new Array(this.cfg.tokenPool);
+    for (let i = 0; i < this.cfg.tokenPool; i += 1) {
       this.tokens[i] = { active: false, lane: 0, y: 1, at: 0, phase: 0 };
+    }
+    this.powerups = new Array(POWERUP.pool);
+    for (let i = 0; i < this.powerups.length; i += 1) {
+      this.powerups[i] = { active: false, kind: 'shield', lane: 1, y: 1, at: 0, phase: 0 };
     }
     // Fixed scratch for feedback: token pickups collected during the last update.
     this.pickups = new Array(8);
@@ -278,27 +295,41 @@ export class Run {
       this.pickups[i] = { lane: 0, y: 0, z: 0 };
     }
     this.pickupCount = 0;
-    this.reset(RUN.rngSeed);
+    this.powerupPickup = null;
+    this.reset(this.cfg.rngSeed);
   }
 
-  reset(seed = RUN.rngSeed) {
+  reset(seed = this.cfg.rngSeed, config = null) {
+    if (config && typeof config === 'object') this.cfg = { ...RUN, ...config };
+    if (typeof seed === 'object' && seed !== null) {
+      this.cfg = { ...RUN, ...seed };
+      seed = this.cfg.rngSeed;
+    }
     for (let i = 0; i < this.obstacles.length; i += 1) this.obstacles[i].active = false;
     for (let i = 0; i < this.tokens.length; i += 1) this.tokens[i].active = false;
+    for (let i = 0; i < this.powerups.length; i += 1) this.powerups[i].active = false;
 
     this.elapsed = 0;
     this.distance = 0;
     this.previousDistance = 0;
-    this.speed = RUN.speedStart;
+    this.speed = this.cfg.speedStart;
     this.score = 0;
+    this.scoreBonus = 0;
     this.tokensCollected = 0;
     this.crashed = false;
 
-    this.rng = mulberry32(seed >>> 0);
-    this.nextArrival = RUN.firstPatternAt;
+    this.rng = mulberry32((seed >>> 0));
+    this.nextArrival = this.cfg.firstPatternAt;
     this.introIndex = 0;
     this.lastPattern = null;
     this.tokenSerial = 0;
     this.pickupCount = 0;
+    this.powerupPickup = null;
+    this.nextPowerupAt = this.cfg.powerupsEnabled ? (14 + this.rng() * 6) : Infinity;
+    this.shieldCharges = 0;
+    this.magnetTime = 0;
+    this.multiplierTime = 0;
+    this.multiplier = 1;
 
     this.fillSpawner();
   }
@@ -311,7 +342,7 @@ export class Run {
       return pattern;
     }
 
-    const weights = tierWeightsAt(arrival);
+    const weights = tierWeightsAt(arrival, this.cfg);
     const roll = this.rng();
     let pool = EASY;
     if (roll >= weights[0]) {
@@ -327,7 +358,7 @@ export class Run {
   }
 
   fillSpawner() {
-    const horizon = this.elapsed + RUN.spawnLead;
+    const horizon = this.elapsed + this.cfg.spawnLead;
     while (this.nextArrival < horizon) {
       const pattern = this.nextPattern(this.nextArrival);
       this.spawnPattern(pattern, this.nextArrival);
@@ -346,9 +377,16 @@ export class Run {
         const slot = this.obstacles[k];
         if (slot.active) continue;
         slot.active = true;
-        slot.type = o.type;
+        let type = o.type;
+        // Session 2: fair variants (same action category), only when enabled by level config.
+        if (this.cfg.enableNewObstacles && this.introIndex >= INTRO.length) {
+          const roll = this.rng();
+          if (type === 'low' && roll < 0.35) type = 'crate';
+          else if (type === 'banner' && roll < 0.35) type = 'beam';
+        }
+        slot.type = type;
         slot.lane = flip(o.lane);
-        slot.at = distanceAtTime(startTime + o.t) + PLAYER.z;
+        slot.at = distanceAtTime(startTime + o.t, this.cfg) + PLAYER.z;
         break;
       }
     }
@@ -361,7 +399,7 @@ export class Run {
         slot.active = true;
         slot.lane = flip(t.lane);
         slot.y = t.y;
-        slot.at = distanceAtTime(startTime + t.t) + PLAYER.z;
+        slot.at = distanceAtTime(startTime + t.t, this.cfg) + PLAYER.z;
         slot.phase = this.tokenSerial * 1.7;
         this.tokenSerial += 1;
         break;
@@ -369,14 +407,73 @@ export class Run {
     }
   }
 
+  spawnPowerup() {
+    // Pick a free slot.
+    let slot = null;
+    for (let i = 0; i < this.powerups.length; i += 1) {
+      if (!this.powerups[i].active) { slot = this.powerups[i]; break; }
+    }
+    if (!slot) return;
+    const kinds = ['shield', 'magnet', 'multiplier'];
+    const kind = kinds[Math.floor(this.rng() * kinds.length)];
+    // Choose lane that is not blocked near the spawn point.
+    const at = this.distance + speedAtTime(this.elapsed, this.cfg) * 2.2 + PLAYER.z;
+    const lanes = [0,1,2];
+    // shuffle lightly
+    for (let i = lanes.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(this.rng() * (i + 1));
+      const tmp = lanes[i]; lanes[i] = lanes[j]; lanes[j] = tmp;
+    }
+    let lane = lanes[0];
+    for (let i = 0; i < lanes.length; i += 1) {
+      const l = lanes[i];
+      let blocked = false;
+      for (let k = 0; k < this.obstacles.length; k += 1) {
+        const o = this.obstacles[k];
+        if (!o.active || o.lane !== l) continue;
+        if (Math.abs(o.at - at) < 4.5) { blocked = true; break; }
+      }
+      if (!blocked) { lane = l; break; }
+    }
+    slot.active = true;
+    slot.kind = kind;
+    slot.lane = lane;
+    slot.y = 1.0;
+    slot.at = at;
+    slot.phase = this.tokenSerial * 0.7;
+    this.tokenSerial += 1;
+    this.nextPowerupAt = this.elapsed + POWERUP.spawnEveryMin + this.rng() * (POWERUP.spawnEveryMax - POWERUP.spawnEveryMin);
+  }
+
+  activatePowerup(kind) {
+    const dur = POWERUP.duration[kind] || 6;
+    if (kind === 'shield') {
+      this.shieldCharges = 1;
+    } else if (kind === 'magnet') {
+      this.magnetTime = Math.max(this.magnetTime, dur);
+    } else if (kind === 'multiplier') {
+      this.multiplierTime = Math.max(this.multiplierTime, dur);
+      this.multiplier = POWERUP.multiplier;
+    }
+    this.powerupPickup = { kind };
+  }
+
   update(dt, player) {
     this.previousDistance = this.distance;
     this.elapsed += dt;
-    this.speed = speedAtTime(this.elapsed);
+    this.speed = speedAtTime(this.elapsed, this.cfg);
     this.distance += this.speed * dt;
     this.pickupCount = 0;
+    this.powerupPickup = null;
+
+    if (this.magnetTime > 0) this.magnetTime = Math.max(0, this.magnetTime - dt);
+    if (this.multiplierTime > 0) {
+      this.multiplierTime = Math.max(0, this.multiplierTime - dt);
+      if (this.multiplierTime === 0) this.multiplier = 1;
+    }
 
     this.fillSpawner();
+    if (this.cfg.powerupsEnabled && this.elapsed >= this.nextPowerupAt) this.spawnPowerup();
 
     const sliding = player.state === 'slide';
     const halfWidth = ((sliding ? PLAYER.slideWidth : PLAYER.standWidth) * 0.5);
@@ -388,24 +485,49 @@ export class Run {
     const bottom = player.y;
     const top = player.y + height;
     const playerZ = PLAYER.z;
+    const magnetActive = this.magnetTime > 0;
 
-    // Token pickups.
+    // Token pickups (magnet can pull nearby tokens).
     for (let i = 0; i < this.tokens.length; i += 1) {
       const token = this.tokens[i];
       if (!token.active) continue;
       const z = token.at - this.distance;
-      if (Math.abs(z - playerZ) > COLLISION.playerHalfDepth + TOKEN.halfDepth) continue;
+      if (magnetActive) {
+        const dx = Math.abs(player.x - TRACK.laneX[token.lane]);
+        const dz = Math.abs(z - playerZ);
+        const dy = Math.abs((bottom + top) * 0.5 - token.y);
+        if (dx <= POWERUP.magnetRadiusX && dz <= POWERUP.magnetRadiusZ && dy <= POWERUP.magnetY) {
+          // Pull toward player lane/height for collection.
+          token.lane = player.lane;
+          token.y = Math.max(0.8, Math.min(1.8, (bottom + top) * 0.5));
+        }
+      }
+      const z2 = token.at - this.distance;
+      if (Math.abs(z2 - playerZ) > COLLISION.playerHalfDepth + TOKEN.halfDepth) continue;
       if (Math.abs(player.x - TRACK.laneX[token.lane]) > halfWidth + TOKEN.halfWidth) continue;
       if (bottom > token.y + TOKEN.halfHeight || top < token.y - TOKEN.halfHeight) continue;
       token.active = false;
       this.tokensCollected += 1;
+      if (this.multiplier > 1) this.scoreBonus += (this.multiplier - 1) * this.cfg.tokenValue;
       if (this.pickupCount < this.pickups.length) {
         const p = this.pickups[this.pickupCount];
         p.lane = token.lane;
         p.y = token.y;
-        p.z = z;
+        p.z = z2;
         this.pickupCount += 1;
       }
+    }
+
+    // Power-up pickups.
+    for (let i = 0; i < this.powerups.length; i += 1) {
+      const p = this.powerups[i];
+      if (!p.active) continue;
+      const z = p.at - this.distance;
+      if (Math.abs(z - playerZ) > COLLISION.playerHalfDepth + POWERUP.halfDepth) continue;
+      if (Math.abs(player.x - TRACK.laneX[p.lane]) > halfWidth + POWERUP.halfWidth) continue;
+      if (bottom > p.y + POWERUP.halfHeight || top < p.y - POWERUP.halfHeight) continue;
+      p.active = false;
+      this.activatePowerup(p.kind);
     }
 
     // Obstacle collisions.
@@ -414,10 +536,17 @@ export class Run {
       const obstacle = this.obstacles[i];
       if (!obstacle.active) continue;
       const type = OBSTACLE[obstacle.type];
+      if (!type) continue;
       const z = obstacle.at - this.distance;
       if (Math.abs(z - playerZ) > COLLISION.playerHalfDepth + type.halfDepth) continue;
       if (Math.abs(player.x - TRACK.laneX[obstacle.lane]) > halfWidth + type.halfWidth) continue;
       if (top <= type.bottom || bottom >= type.top) continue;
+      if (this.shieldCharges > 0) {
+        this.shieldCharges -= 1;
+        obstacle.active = false; // consume shield + clear obstacle
+        this.powerupPickup = { kind: 'shield-break' };
+        continue;
+      }
       crashed = true;
       break;
     }
@@ -435,8 +564,12 @@ export class Run {
         token.active = false;
       }
     }
+    for (let i = 0; i < this.powerups.length; i += 1) {
+      const p = this.powerups[i];
+      if (p.active && p.at - this.distance < POWERUP.nearCull) p.active = false;
+    }
 
-    this.score = Math.floor(this.distance) + this.tokensCollected * RUN.tokenValue;
+    this.score = Math.floor(this.distance) + this.tokensCollected * this.cfg.tokenValue + this.scoreBonus;
     if (crashed) this.crashed = true;
     return crashed;
   }

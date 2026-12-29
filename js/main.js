@@ -1,4 +1,4 @@
-import { LOOP, PLAYER, PREVIEW, RUN, TRACK } from './config.js';
+import { LOOP, PLAYER, PREVIEW, RUN, TRACK, THEMES } from './config.js';
 import { AudioFx } from './audio.js';
 import { Fx } from './fx.js';
 import { InputController } from './input.js';
@@ -7,6 +7,8 @@ import { Player } from './player.js';
 import { Renderer } from './renderer.js';
 import { Run, speedAtTime, tierWeightsAt } from './run.js';
 import { initAgentLab } from './agent-lab.js';
+import { CAMPAIGN_LEVELS, objectiveMet, objectiveProgress, objectiveText } from './levels.js';
+import { loadProgress, saveProgress, resetProgress as resetCampaignProgress, isLevelUnlocked, isLevelCompleted, bestScoreForLevel, markLevelComplete, recordLevelBest } from './progress.js';
 
 const TAU = Math.PI * 2;
 const BEST_KEY = 'metroDash.best';
@@ -17,6 +19,8 @@ const screens = {
   title: document.getElementById('title-screen'),
   pause: document.getElementById('pause-screen'),
   gameover: document.getElementById('gameover-screen'),
+  levels: document.getElementById('levels-screen'),
+  levelcomplete: document.getElementById('levelcomplete-screen'),
   lab: document.getElementById('lab-screen'),
 };
 const gameoverPanel = screens.gameover.querySelector('.panel--score');
@@ -29,6 +33,7 @@ const finalTokensEl = document.getElementById('final-tokens');
 const finalBestEl = document.getElementById('final-best');
 const titleBestEl = document.getElementById('title-best-value');
 const previewBtn = document.getElementById('preview-btn');
+const campaignBtn = document.getElementById('campaign-btn');
 const pauseBtn = document.getElementById('pause-btn');
 const resumeBtn = document.getElementById('resume-btn');
 const pauseHomeBtn = document.getElementById('pause-home-btn');
@@ -36,6 +41,23 @@ const againBtn = document.getElementById('again-btn');
 const homeBtn = document.getElementById('home-btn');
 const labBtn = document.getElementById('lab-btn');
 const labCloseBtn = document.getElementById('lab-close-btn');
+const levelListEl = document.getElementById('level-list');
+const levelsHomeBtn = document.getElementById('levels-home-btn');
+const objectiveStatEl = document.getElementById('objective-stat');
+const objectiveLabelEl = document.getElementById('objective-label');
+const objectiveTextEl = document.getElementById('objective-text');
+const levelCompleteEyebrowEl = document.getElementById('levelcomplete-eyebrow');
+const levelCompleteTitleEl = document.getElementById('levelcomplete-title');
+const levelCompleteCopyEl = document.getElementById('levelcomplete-copy');
+const levelScoreEl = document.getElementById('level-score');
+const levelTokensEl = document.getElementById('level-tokens');
+const levelGoalEl = document.getElementById('level-goal');
+const nextLevelBtn = document.getElementById('next-level-btn');
+const retryLevelBtn = document.getElementById('retry-level-btn');
+const levelCompleteHomeBtn = document.getElementById('levelcomplete-home-btn');
+const powerupBarEl = document.getElementById('powerup-bar');
+const resetProgressBtn = document.getElementById('reset-progress-btn');
+const campaignProgressTextEl = document.getElementById('campaign-progress-text');
 
 const agentLab = initAgentLab({
   scenarioSelect: document.getElementById('lab-scenario'),
@@ -54,6 +76,8 @@ const agentLab = initAgentLab({
     getGameState() {
       return {
         screen,
+        mode,
+        level: mode === 'campaign' ? CAMPAIGN_LEVELS[currentLevelIndex].id : null,
         score: run.score,
         tokens: run.tokensCollected,
         bestScore,
@@ -284,6 +308,9 @@ let hudScore = -1;
 let hudTokens = -1;
 let bestScore = loadBest();
 let labOpen = false;
+let mode = 'endless'; // 'endless' | 'campaign'
+let currentLevelIndex = 0;
+let campaignProgress = loadProgress();
 
 function snapshotPlayer() {
   prevPlayer.x = player.x;
@@ -313,6 +340,46 @@ function viewAt(alpha) {
   return viewPlayer;
 }
 
+function currentLevel() {
+  return CAMPAIGN_LEVELS[currentLevelIndex];
+}
+
+function activeThemeName() {
+  if (isCampaign()) return currentLevel().theme || 'default';
+  return 'default';
+}
+
+function applyTheme(name = 'default') {
+  const key = THEMES[name] ? name : 'default';
+  renderer.setTheme(key);
+}
+
+function renderPowerupHud() {
+  if (!powerupBarEl) return;
+  const items = [];
+  if (run.shieldCharges > 0) items.push({ kind: 'shield', label: 'Shield', time: run.shieldCharges });
+  if (run.magnetTime > 0) items.push({ kind: 'magnet', label: 'Magnet', time: run.magnetTime.toFixed(1) + 's' });
+  if (run.multiplierTime > 0) items.push({ kind: 'multiplier', label: '2x Score', time: run.multiplierTime.toFixed(1) + 's' });
+  powerupBarEl.innerHTML = items.map((it) => `<span class="power-pill power-pill--${it.kind}"><span>${it.label}</span><span class="power-pill__time">${it.time}</span></span>`).join('');
+  powerupBarEl.hidden = items.length === 0 || screen === 'title' || screen === 'levels';
+}
+
+function isCampaign() {
+  return mode === 'campaign';
+}
+
+function syncObjectiveHud() {
+  const show = isCampaign() && (screen === 'running' || screen === 'paused' || screen === 'levelcomplete');
+  objectiveStatEl.hidden = !show;
+  if (!show) return;
+  const level = currentLevel();
+  const progress = Math.min(objectiveProgress(run, level.objective), level.objective.target);
+  const target = level.objective.target;
+  const unit = level.objective.type === 'distance' ? 'm' : level.objective.type === 'survive' ? 's' : level.objective.type === 'tokens' ? ' tok' : ' pts';
+  objectiveLabelEl.textContent = `L${level.id} goal`;
+  objectiveTextEl.textContent = `${progress}/${target}${unit}`;
+}
+
 function updateHud() {
   if (run.score !== hudScore) {
     hudScore = run.score;
@@ -328,6 +395,110 @@ function updateHud() {
       tokensEl.classList.add('is-bumped');
     }
   }
+  syncObjectiveHud();
+  renderPowerupHud();
+}
+
+function campaignStatusText() {
+  const unlocked = campaignProgress.unlocked || 1;
+  const completed = Array.isArray(campaignProgress.completed) ? campaignProgress.completed.length : 0;
+  return `Unlocked: ${unlocked}/5 · Completed: ${completed}/5`;
+}
+
+function renderLevelList() {
+  levelListEl.innerHTML = '';
+  CAMPAIGN_LEVELS.forEach((level, index) => {
+    const unlocked = isLevelUnlocked(campaignProgress, level.id);
+    const completed = isLevelCompleted(campaignProgress, level.id);
+    const best = bestScoreForLevel(campaignProgress, level.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'level-card' + (unlocked ? '' : ' is-locked') + (completed ? ' is-completed' : '');
+    btn.dataset.levelIndex = String(index);
+    btn.disabled = !unlocked;
+    btn.setAttribute('aria-disabled', String(!unlocked));
+    const status = completed ? 'Completed' : (unlocked ? 'Unlocked' : 'Locked');
+    const statusClass = completed ? 'level-card__status level-card__status--done' : (unlocked ? 'level-card__status' : 'level-card__status level-card__status--locked');
+    btn.innerHTML = `
+      <span class="level-card__meta">
+        <span class="level-badge">Level ${level.id} &middot; ${level.station}</span>
+        <span class="level-card__name">${level.name}</span>
+        <span class="level-card__desc">${level.objective.label}</span>
+        <span class="level-card__best">Best: ${best > 0 ? best : '—'}</span>
+      </span>
+      <span class="${statusClass}">${status}</span>
+    `;
+    btn.addEventListener('click', () => {
+      if (!isLevelUnlocked(campaignProgress, level.id)) return;
+      startCampaignLevel(index);
+    });
+    levelListEl.appendChild(btn);
+  });
+  if (campaignProgressTextEl) campaignProgressTextEl.textContent = campaignStatusText();
+}
+
+function showLevels() {
+  mode = 'campaign';
+  applyTheme('default');
+  renderPowerupHud();
+  renderLevelList();
+  setScreen('levels');
+  const first = levelListEl.querySelector('.level-card:not([disabled])');
+  if (first) first.focus({ preventScroll: true });
+}
+
+function startCampaignLevel(index) {
+  currentLevelIndex = Math.max(0, Math.min(CAMPAIGN_LEVELS.length - 1, index));
+  mode = 'campaign';
+  const level = currentLevel();
+  if (!isLevelUnlocked(campaignProgress, level.id)) {
+    showLevels();
+    return;
+  }
+  againBtn.textContent = 'Retry level';
+  homeBtn.textContent = 'Back to levels';
+  pauseHomeBtn.textContent = 'Back to levels';
+  stage.classList.remove('is-shaking');
+  fx.reset();
+  audio.unlock();
+  applyTheme(level.theme || 'default');
+  runCount += 1;
+  run.reset((RUN.rngSeed ^ Math.imul(runCount, 0x9e3779b9)) >>> 0, { ...RUN, ...level.run });
+  resetPlayer();
+  hudScore = -1;
+  hudTokens = -1;
+  tokensEl.classList.remove('is-bumped');
+  updateHud();
+  setScreen('running');
+  pauseBtn.focus({ preventScroll: true });
+}
+
+function completeLevel() {
+  const level = currentLevel();
+  const score = run.score;
+  const newBest = score > bestScore;
+  if (newBest) {
+    bestScore = score;
+    saveBest(bestScore);
+  }
+  campaignProgress = markLevelComplete(campaignProgress, level.id, score);
+  saveProgress(campaignProgress);
+  refreshBest();
+  renderLevelList();
+  levelScoreEl.textContent = String(score);
+  levelTokensEl.textContent = String(run.tokensCollected);
+  levelGoalEl.textContent = objectiveText(level.objective);
+  const levelBest = bestScoreForLevel(campaignProgress, level.id);
+  levelCompleteEyebrowEl.textContent = `Level ${level.id} complete`;
+  levelCompleteTitleEl.textContent = 'Route cleared';
+  levelCompleteCopyEl.textContent = `${level.name} — ${level.objective.label}. Best: ${levelBest}.`;
+  const hasNext = currentLevelIndex < CAMPAIGN_LEVELS.length - 1;
+  nextLevelBtn.hidden = !hasNext;
+  nextLevelBtn.textContent = hasNext ? `Next: Level ${CAMPAIGN_LEVELS[currentLevelIndex + 1].id}` : 'Campaign complete';
+  if (newBest) audio.newBest();
+  syncObjectiveHud();
+  setScreen('levelcomplete');
+  (hasNext ? nextLevelBtn : retryLevelBtn).focus({ preventScroll: true });
 }
 
 function finishRun() {
@@ -337,11 +508,29 @@ function finishRun() {
     bestScore = score;
     saveBest(bestScore);
   }
+  if (isCampaign()) {
+    const level = currentLevel();
+    campaignProgress = recordLevelBest(campaignProgress, level.id, score);
+    saveProgress(campaignProgress);
+    renderLevelList();
+  }
   refreshBest();
   finalScoreEl.textContent = String(score);
   finalTokensEl.textContent = String(run.tokensCollected);
   gameoverPanel.classList.toggle('is-new-best', newBest);
-  gameoverEyebrow.textContent = newBest ? 'New best · End of the line' : 'End of the line';
+  if (isCampaign()) {
+    const level = currentLevel();
+    const best = bestScoreForLevel(campaignProgress, level.id);
+    gameoverEyebrow.textContent = newBest ? `New best · Level ${level.id}` : `Level ${level.id} · End of the line`;
+    againBtn.textContent = 'Retry level';
+    homeBtn.textContent = 'Back to levels';
+    finalBestEl.textContent = String(bestScore);
+    void best;
+  } else {
+    gameoverEyebrow.textContent = newBest ? 'New best · End of the line' : 'End of the line';
+    againBtn.textContent = 'Run again';
+    homeBtn.textContent = 'Back to title';
+  }
   if (newBest) audio.newBest();
   triggerScreenShake();
   setScreen('gameover');
@@ -353,7 +542,7 @@ const loop = new FixedStepLoop({
   maxFrame: LOOP.maxFrame,
   maxSubSteps: LOOP.maxSubSteps,
   update(step) {
-    if (screen === 'title') {
+    if (screen === 'title' || screen === 'levels') {
       titleWorld.previousDistance = titleWorld.distance;
       titleWorld.distance += PREVIEW.speed * step;
       return;
@@ -374,6 +563,17 @@ const loop = new FixedStepLoop({
     }
     if (run.pickupCount > 0) audio.token();
 
+    if (run.powerupPickup) {
+      if (run.powerupPickup.kind === 'shield-break') {
+        fx.spawnCrash(player.x, Math.max(0.45, player.y + 0.7), PLAYER.z);
+        fx.shake();
+        audio.slide(); // reuse existing SFX
+      } else {
+        fx.spawnSparkle(player.x, Math.max(0.8, player.y + 0.8), PLAYER.z);
+        audio.token();
+      }
+    }
+
     if (crashed) {
       fx.spawnCrash(player.x, Math.max(0.45, player.y + 0.7), PLAYER.z);
       fx.shake();
@@ -382,10 +582,16 @@ const loop = new FixedStepLoop({
 
     fx.update(step);
     updateHud();
-    if (crashed) finishRun();
+    if (crashed) {
+      finishRun();
+      return;
+    }
+    if (isCampaign() && objectiveMet(run, currentLevel().objective)) {
+      completeLevel();
+    }
   },
   render(alpha) {
-    if (screen === 'title') {
+    if (screen === 'title' || screen === 'levels') {
       const distance =
         titleWorld.previousDistance + (titleWorld.distance - titleWorld.previousDistance) * alpha;
       renderer.render(distance, null, false, null, null, PREVIEW.speed);
@@ -397,7 +603,7 @@ const loop = new FixedStepLoop({
 });
 
 function renderAtRest() {
-  if (screen === 'title') renderer.render(titleWorld.distance, null, false, null, fx, PREVIEW.speed);
+  if (screen === 'title' || screen === 'levels') renderer.render(titleWorld.distance, null, false, null, fx, PREVIEW.speed);
   else renderer.render(run.distance, viewAt(1), showHitbox, run, fx, 0);
 }
 
@@ -409,7 +615,7 @@ function triggerScreenShake() {
 }
 
 function syncLoop() {
-  const canAdvance = screen === 'title' || screen === 'running';
+  const canAdvance = screen === 'title' || screen === 'levels' || screen === 'running';
   loop.setPaused(!canAdvance || document.hidden);
 }
 
@@ -426,6 +632,8 @@ function setScreen(next) {
   pauseBtn.disabled = next !== 'running';
   if (next !== 'running') input.cancel();
 
+  syncObjectiveHud();
+  renderPowerupHud();
   syncLoop();
 }
 
@@ -459,6 +667,11 @@ function closeLab() {
     resumeBtn.focus({ preventScroll: true });
   } else if (screen === 'gameover') {
     againBtn.focus({ preventScroll: true });
+  } else if (screen === 'levels') {
+    const first = levelListEl.querySelector('.level-card');
+    (first || campaignBtn).focus({ preventScroll: true });
+  } else if (screen === 'levelcomplete') {
+    (nextLevelBtn.hidden ? retryLevelBtn : nextLevelBtn).focus({ preventScroll: true });
   } else {
     labBtn.focus({ preventScroll: true });
   }
@@ -500,11 +713,16 @@ window.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
 window.addEventListener('keydown', () => audio.unlock());
 
 function startRun() {
+  mode = 'endless';
+  againBtn.textContent = 'Run again';
+  homeBtn.textContent = 'Back to title';
+  pauseHomeBtn.textContent = 'Back to title';
   stage.classList.remove('is-shaking');
   fx.reset();
   audio.unlock();
+  applyTheme('default');
   runCount += 1;
-  run.reset((RUN.rngSeed ^ Math.imul(runCount, 0x9e3779b9)) >>> 0);
+  run.reset((RUN.rngSeed ^ Math.imul(runCount, 0x9e3779b9)) >>> 0, { ...RUN, enableNewObstacles: true, powerupsEnabled: true });
   resetPlayer();
   hudScore = -1;
   hudTokens = -1;
@@ -515,11 +733,15 @@ function startRun() {
 }
 
 function goToTitle() {
+  mode = 'endless';
   stage.classList.remove('is-shaking');
   fx.reset();
+  applyTheme('default');
   resetPlayer();
   titleWorld.distance = 0;
   titleWorld.previousDistance = 0;
+  syncObjectiveHud();
+  renderPowerupHud();
   setScreen('title');
   previewBtn.focus({ preventScroll: true });
 }
@@ -531,6 +753,7 @@ function pauseRun() {
 }
 
 previewBtn.addEventListener('click', startRun);
+campaignBtn.addEventListener('click', showLevels);
 pauseBtn.addEventListener('click', pauseRun);
 labBtn.addEventListener('click', openLab);
 labCloseBtn.addEventListener('click', closeLab);
@@ -541,9 +764,33 @@ resumeBtn.addEventListener('click', () => {
   pauseBtn.focus({ preventScroll: true });
 });
 
-pauseHomeBtn.addEventListener('click', goToTitle);
-againBtn.addEventListener('click', startRun);
-homeBtn.addEventListener('click', goToTitle);
+pauseHomeBtn.addEventListener('click', () => {
+  if (isCampaign()) showLevels();
+  else goToTitle();
+});
+againBtn.addEventListener('click', () => {
+  if (isCampaign()) startCampaignLevel(currentLevelIndex);
+  else startRun();
+});
+homeBtn.addEventListener('click', () => {
+  if (isCampaign()) showLevels();
+  else goToTitle();
+});
+levelsHomeBtn.addEventListener('click', goToTitle);
+resetProgressBtn.addEventListener('click', () => {
+  const ok = window.confirm('Reset campaign progress? This will lock levels 2-5 and clear level best scores.');
+  if (!ok) return;
+  campaignProgress = resetCampaignProgress();
+  saveProgress(campaignProgress);
+  renderLevelList();
+  if (campaignProgressTextEl) campaignProgressTextEl.textContent = campaignStatusText();
+});
+nextLevelBtn.addEventListener('click', () => {
+  const next = Math.min(CAMPAIGN_LEVELS.length - 1, currentLevelIndex + 1);
+  startCampaignLevel(next);
+});
+retryLevelBtn.addEventListener('click', () => startCampaignLevel(currentLevelIndex));
+levelCompleteHomeBtn.addEventListener('click', showLevels);
 
 document.addEventListener('keydown', (event) => {
   if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -571,6 +818,7 @@ window.addEventListener('blur', pauseRun);
 new ResizeObserver(requestMeasure).observe(stage);
 window.addEventListener('resize', requestMeasure, { passive: true });
 
+renderLevelList();
 refreshBest();
 resetPlayer();
 measureStage();
@@ -578,3 +826,13 @@ measureStage();
 const requested = query.get('screen');
 setScreen(requested === 'paused' || requested === 'gameover' || requested === 'running' ? requested : 'title');
 loop.start();
+
+if (query.get('debug') === '1') {
+  window.__debug = {
+    getRun: () => run,
+    getScreen: () => screen,
+    getMode: () => mode,
+    getProgress: () => campaignProgress,
+    forceCompleteLevel: () => { if (screen === 'running' && isCampaign()) completeLevel(); },
+  };
+}

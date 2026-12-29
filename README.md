@@ -18,10 +18,12 @@ Metro Dash is a small, original three-lane endless runner inspired by the energy
 
 ## Gameplay
 
-- Endless 3-lane run: **Start menu → Running → Paused → Game over → Restart**.
-- Obstacles: low barrier (jump), overhead banner (slide), full-height blocker (switch lanes).
+- **Endless mode:** 3-lane run: **Start menu → Running → Paused → Game over → Restart**.
+- **Campaign mode (Day 3):** 5 progressively difficult levels with clear objectives, distinct Delhi station environments/themes, level selection, completion screen, locked/unlocked/completed states, per-level best scores, and persistent progression (`localStorage`) with reset option.
+- **Obstacles:** low barrier (jump), overhead banner (slide), full-height blocker (switch lanes), crate (jump), beam (slide).
+- **Power-ups:** shield (absorbs one hit), magnet (pulls nearby tokens), 2x score multiplier (timed). Active power-up status/duration is shown in the HUD.
 - Collect metro tokens for bonus score.
-- Score = distance + tokens. Best score is saved in your browser (`localStorage`).
+- Score = distance + tokens (+ multiplier bonus while active). Endless best score is saved in your browser (`localStorage`).
 - Speed ramps up over time with a fair pattern mix and a safe route.
 
 ## Audio / Visuals
@@ -95,8 +97,14 @@ Four scenarios (select in the lab):
 - `low-barrier-debug` — "Low barrier collision debugging (real probe)": runs real isolated collision probes (no jump; jump) against a low barrier, then proposes a fix (SIMULATED).
 - `token-score-check` — "Token scoring check (real isolated test)": runs real isolated token score probes with 300 and 600 steps; each reports expected vs actual with PASS/FAIL.
 
+## Day 3 Campaign
+
+- 5 levels: Rajiv Chowk, Kashmere Gate, Hauz Khas, Central Secretariat, New Delhi.
+- Each level has a clear objective (distance/tokens/score/survive), a distinct procedural environment theme, and progressive difficulty.
+- Progression is saved locally (unlocks, completion, per-level best scores). Use **Reset campaign progress** on the level select screen to clear it (confirmation required).
+
 ## Notes
 
 - Designed mobile-portrait first; also playable on desktop in a centered portrait stage.
 - Audio may be blocked until a user gesture depending on browser policy.
-- Best score is stored per browser/device. Private mode may limit persistence.
+- Best score and campaign progression are stored per browser/device. Private mode may limit persistence.
