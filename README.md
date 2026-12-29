@@ -41,14 +41,19 @@ Metro Dash is a small, original three-lane endless runner inspired by the energy
 - `js/config.js` — tuning/constants
 - `js/input.js` — touch/keyboard input
 - `js/player.js` — runner movement/state
-- `js/run.js` — spawning, scoring, collisions
+- `js/run.js` — spawning, scoring, collisions, power-ups
 - `js/renderer.js` — Canvas 2D rendering
-- `js/backdrop.js` — procedural skyline/backdrop
+- `js/backdrop.js` — procedural skyline/backdrop/themes
 - `js/audio.js` — procedural Web Audio SFX
 - `js/fx.js` — pooled particles + shake state
 - `js/rng.js` — small deterministic helpers
+- `js/levels.js` — campaign level definitions/objective helpers
+- `js/progress.js` — campaign progression save/load/reset (localStorage)
 - `js/agent-lab.js` — Agent Lab engine: tool registry, scenario runner, context window, execution log
 - `js/agent-scenarios.js` — the four Agent Lab scenarios
+- `mcp-server/` — local MCP playtest server (Node.js, separate deps; not used by the game runtime)
+- `.opencode/` — OpenCode project skill/command/agent config for Day 4 Game Lab
+- `opencode.jsonc` — OpenCode MCP server configuration
 
 ## Agent Lab
 
@@ -102,6 +107,40 @@ Four scenarios (select in the lab):
 - 5 levels: Rajiv Chowk, Kashmere Gate, Hauz Khas, Central Secretariat, New Delhi.
 - Each level has a clear objective (distance/tokens/score/survive), a distinct procedural environment theme, and progressive difficulty.
 - Progression is saved locally (unlocks, completion, per-level best scores). Use **Reset campaign progress** on the level select screen to clear it (confirmation required).
+
+## Day 4 Game Lab (MCP + Playtest)
+
+Day 4 adds a **local** developer playtesting workflow. It does not change the game runtime and keeps MCP dependencies separate from the static game.
+
+### What it includes
+
+- `mcp-server/server.mjs` — local Node.js MCP server (official `@modelcontextprotocol/sdk`, stdio transport) using actual game logic from `js/`.
+- `opencode.jsonc` — OpenCode project MCP config (`metro-dash-lab`).
+- `.opencode/skills/playtest/SKILL.md` — reusable Playtest skill.
+- `.opencode/commands/ship.md` — `/ship` release-readiness command.
+- `.opencode/agents/reviewer.md` — independent read-only reviewer subagent.
+
+### MCP tools
+
+- `get_game_config` — returns actual game config/levels/pattern metadata.
+- `simulate_run` — deterministic run simulation (seed, seconds, endless/campaign, difficulty, autopilot, scripted actions) using real `Run` + `Player`.
+- `test_collision` — deterministic collision/scoring/mechanics checks.
+- `test_campaign` — campaign config/objective/progression validation + simulations.
+- `run_playtest` — deterministic multi-seed/difficulty automated playtest; reports collision, scoring, unfair-spawn, and campaign-objective issues.
+
+All tool inputs are validated (zod) and simulations are bounded (seeds/seconds/steps/actions/runs capped). No shell-exec tools, no REST/dashboard/public backend.
+
+### Usage
+
+1. Install MCP server deps (separate from game): `cd mcp-server && npm install`
+2. OpenCode project config (`opencode.jsonc`) points to `node mcp-server/server.mjs` (stdio).
+3. In OpenCode, use the `metro-dash-lab` MCP tools directly, or run the `playtest` skill for the standard collision/campaign/multi-seed workflow.
+4. Run `/ship` for release-readiness checks (git state, playtest, regressions/docs, independent reviewer) and a PASS/FAIL report. `/ship` never commits, pushes, or deploys.
+
+### Notes
+
+- The MCP server is for local development/testing only; GitHub Pages deployment remains static.
+- Known pre-existing baseline test expectation: Step 5 temp unit test expects 7 tokens before the intro low-barrier crash but the actual value is 8 (confirmed against Day 2 baseline `e65ca3e`); not a Day 3/4 regression.
 
 ## Notes
 

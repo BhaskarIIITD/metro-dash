@@ -68,3 +68,31 @@
 ### Notes
 - Endless mode and Day 2 Agent Lab preserved.
 - No external dependencies/assets added.
+
+## Day 4 - Game Lab
+
+### Added (Session 1 - MCP server + automated playtesting)
+- Local MCP server at `mcp-server/` (Node.js, official MCP SDK, stdio transport) with dependencies isolated from the static game.
+- MCP tools using actual game logic: `get_game_config`, `simulate_run`, `test_collision`, `test_campaign`, `run_playtest`.
+- Deterministic automated playtests across multiple seeds and difficulty levels with bounded simulations and zod input validation.
+- Detection/reporting for collision errors, scoring errors, unfair obstacle spawning, and campaign objective errors.
+- OpenCode project MCP config (`opencode.jsonc`) for `metro-dash-lab`.
+
+### Added (Session 2 - Playtest skill + /ship command)
+- Reusable OpenCode Playtest skill: `.opencode/skills/playtest/SKILL.md`.
+- Custom `/ship` command: `.opencode/commands/ship.md` (git state, playtest, regressions/docs checks, PASS/FAIL report; never commits/pushes/deploys).
+
+### Added (Session 3 - Independent reviewer + workflow integration)
+- Independent OpenCode reviewer subagent: `.opencode/agents/reviewer.md` (read-only diff/code inspection, MCP safety review, playtest/regression review, severity-ranked findings).
+- `/ship` integrated to require independent reviewer findings before PASS.
+
+### Verified
+- MCP tool discovery and invocation verified (Code Mode namespace `metro-dash-lab`, all 5 tools).
+- Playtest skill discovery verified; `/ship` command executed and produced PASS/FAIL release-readiness reports.
+- Reviewer subagent discovery/invocation verified; complete /ship workflow executed.
+- Existing regression suites passing except known pre-existing Step 5 baseline expectation (8 tokens observed vs 7 expected, confirmed against `e65ca3e`).
+- Test-count check (ok/FAIL lines): Step 4 = 44, Step 5 = 27 (26 pass/1 known fail), Step 6 = 62, campaign = 18, session2 = 15, session3 = 12. Earlier handover counts for Step 6/Session 3 were transcription errors; no assertions weakened.
+
+### Notes
+- No gameplay/runtime behavior changed. Day 1-3 functionality preserved.
+- MCP server is local-dev tooling only; no REST API, dashboard, public backend, or paid services.

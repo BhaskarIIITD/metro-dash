@@ -16,3 +16,6 @@ _superpowers/
 tmp/
 *.tmp
 *.bak
+
+# MCP server dependencies (separate from game)
+mcp-server/node_modules/
